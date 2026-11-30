@@ -1,3 +1,4 @@
+import { notify } from "@/components/ui/Toaster"
 import Dialog from "@/components/ui/Dialog"
 import Button from "@/components/ui/Button"
 import InputControl from "@/components/ui/InputControl"
@@ -44,7 +45,10 @@ export default function CorrectModal({
             Cancel
           </Button>
           <Button
-            onClick={onClose}
+            onClick={() => {
+              notify("Correction saved and recorded in the history")
+              onClose()
+            }}
             className="rounded-lg bg-brand px-4 py-2 font-bold text-white"
           >
             Save Correction

@@ -1,3 +1,4 @@
+import { notify } from "@/components/ui/Toaster"
 import Button from "@/components/ui/Button"
 import Text from "@/components/ui/Text"
 
@@ -23,7 +24,7 @@ export default function Contacts({ provider }: { provider: Provider }) {
             <Badge tone="green">Verified email</Badge>
           </div>
         </div>
-        <Button className="rounded-lg bg-brand px-4 py-2 text-sm font-bold text-white">
+        <Button onClick={() => notify(`Email draft opened for ${provider.contact}`)} className="rounded-lg bg-brand px-4 py-2 text-sm font-bold text-white">
           Send Email
         </Button>
       </div>

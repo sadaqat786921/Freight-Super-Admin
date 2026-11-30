@@ -1,3 +1,4 @@
+import { useNavigate } from "react-router"
 import { DashboardData1 } from "@/mock/Dashboard"
 import cn from "@/utils/cn"
 import { Check as LucideCheck } from "lucide-react"
@@ -6,6 +7,7 @@ import Text from "@/components/ui/Text"
 import Pill from "@/components/ui/Badge"
 import type { DashboardData } from "@/types/DashboardData"
 export default function DashboardView({ data }: {} & { data: DashboardData }) {
+  const navigate = useNavigate()
   const { metrics, activity, pipeline } = data
 
   const now = new Date()
@@ -99,7 +101,10 @@ export default function DashboardView({ data }: {} & { data: DashboardData }) {
             >
               Recent Activity
             </Text>
-            <Button className={cn("text-sm font-semibold", "text-brand!")}>
+            <Button
+              onClick={() => navigate("/settings?section=audit")}
+              className={cn("text-sm font-semibold", "text-brand!")}
+            >
               View all →
             </Button>
           </div>

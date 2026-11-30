@@ -11,6 +11,8 @@ import TextareaControl from "@/components/ui/TextareaControl"
 import Text from "@/components/ui/Text"
 import useLeadType from "@/hooks/useLeadType"
 import { useState } from "react"
+import { useNavigate } from "react-router"
+import { notify } from "@/components/ui/Toaster"
 import LeadTypeTabs from "@/components/common/LeadTypeTabs"
 import ProviderMessages from "@/pages/provider/Messages"
 import type { Message } from "@/types/Messages"
@@ -25,6 +27,21 @@ export default function MessagesView({ data }: {} & { data: MessagesData }) {
   const [msgs, setMsgs] = useDataState(messages)
   const [replyText, setReplyText] = useState("")
   const [filter, setFilter] = useState<"all" | "unread" | "review">("all")
+
+  const navigate = useNavigate()
+  const updateMsg = (id: number, patch: Partial<Message>) => {
+    setMsgs((m) => m.map((x) => (x.id === id ? { ...x, ...patch } : x)))
+    setSelected((s) => (s && s.id === id ? { ...s, ...patch } : s))
+  }
+  const sendReply = () => {
+    if (!selected || !replyText.trim()) return
+    const time = new Date().toLocaleTimeString("en-GB", { hour: "2-digit", minute: "2-digit" })
+    updateMsg(selected.id, {
+      thread: [...selected.thread, { from: "Albert Flores", text: replyText.trim(), time: `Today, ${time}`, outbound: true }],
+    })
+    setReplyText("")
+    notify(`Reply sent to ${selected.sender}`)
+  }
 
   const markRead = (id: number) =>
     setMsgs((m) => m.map((x) => (x.id === id ? { ...x, unread: false } : x)))
@@ -274,6 +291,7 @@ export default function MessagesView({ data }: {} & { data: MessagesData }) {
                   classification before any action fires.
                 </Text>
                 <Button
+                  onClick={() => { updateMsg(selected.id, { needsReview: false }); notify("Review done. The classification is confirmed and recorded in the Audit Log.") }}
                   className={cn(
                     "px-3 py-1.5 text-xs font-bold rounded-lg shrink-0",
                     "bg-shade-d97706!",
@@ -326,6 +344,7 @@ export default function MessagesView({ data }: {} & { data: MessagesData }) {
                 <div className="flex items-center gap-2 shrink-0">
                   <ClassBadge c={selected.classification} />
                   <Button
+                    onClick={() => { updateMsg(selected.id, { unread: true }); notify("Marked as unread") }} title="Mark as unread" aria-label="Mark as unread"
                     className={cn(
                       "w-8 h-8 flex items-center justify-center rounded-lg transition-all",
                       "text-shade-9ca3af!",
@@ -489,6 +508,7 @@ export default function MessagesView({ data }: {} & { data: MessagesData }) {
                 {(selected.classification === "Interested" ||
                   selected.classification === "Quote Requested") && (
                   <Button
+                    onClick={() => { notify(`${selected.company} moved to the Pipeline`); navigate("/pipeline") }}
                     className={cn(
                       "flex items-center gap-1.5 px-3.5 py-2 text-xs font-bold rounded-lg transition-all",
                       "bg-brand",
@@ -514,6 +534,7 @@ export default function MessagesView({ data }: {} & { data: MessagesData }) {
                   </Button>
                 )}
                 <Button
+                  onClick={() => notify(`${selected.sender} reassigned to Maria Santos. She has been told.`)}
                   className={cn(
                     "flex items-center gap-1.5 px-3.5 py-2 text-xs font-semibold rounded-lg",
                     "bg-neutral-bg!",
@@ -525,6 +546,7 @@ export default function MessagesView({ data }: {} & { data: MessagesData }) {
                   Reassign
                 </Button>
                 <Button
+                  onClick={() => { updateMsg(selected.id, { unread: false, needsReview: false }); notify("Marked as done") }}
                   className={cn(
                     "flex items-center gap-1.5 px-3.5 py-2 text-xs font-semibold rounded-lg",
                     "bg-neutral-bg!",
@@ -590,6 +612,7 @@ export default function MessagesView({ data }: {} & { data: MessagesData }) {
                       </>,
                     ].map((icon, i) => (
                       <Button
+                        onClick={() => setReplyText((t) => t + ["\n\nBest regards,\nAlbert Flores\nExtria", "\n• ", "\n\nI have attached our rate sheet."][i])} title={["Add signature", "Add bullet point", "Add rate sheet line"][i]} aria-label={["Add signature", "Add bullet point", "Add rate sheet line"][i]}
                         key={i}
                         className={cn(
                           "w-6 h-6 flex items-center justify-center rounded",
@@ -617,6 +640,7 @@ export default function MessagesView({ data }: {} & { data: MessagesData }) {
                     ))}
                   </div>
                   <Button
+                    onClick={sendReply}
                     disabled={!replyText.trim()}
                     className={cn(
                       "flex items-center gap-1.5 px-4 py-1.5 text-xs font-bold rounded-lg transition-all",

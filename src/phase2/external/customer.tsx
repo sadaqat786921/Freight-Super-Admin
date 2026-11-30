@@ -325,10 +325,10 @@ export function CustomerTrack() {
               ))}
             </div>
             <div className="flex items-center gap-2 border-t border-border p-3">
-              <Button className="p-2 text-muted"><Paperclip size={17} /></Button>
-              <Button className="p-2 text-muted"><Mic size={17} /></Button>
+              <Button aria-label="Attach a file" title="Attach a file" onClick={() => setMsgs([...msgs, { who: "Laura Méndez", role: "customer", time: "now", text: "Attached: loading-dock-photo.jpg" }])} className="p-2 text-muted"><Paperclip size={17} /></Button>
+              <Button aria-label="Send a voice message" title="Send a voice message" onClick={() => setMsgs([...msgs, { who: "Laura Méndez", role: "customer", time: "now", text: "Voice message (0:08) · AI text: The gate code is 4417." }])} className="p-2 text-muted"><Mic size={17} /></Button>
               <input value={text} onChange={(e) => setText(e.target.value)} onKeyDown={(e) => { if (e.key === "Enter" && text) { setMsgs([...msgs, { who: "Laura Méndez", role: "customer", time: "now", text }]); setText("") } }} placeholder="Write a message…" className="h-10 flex-1 rounded-lg bg-surface px-3 text-sm outline-none" />
-              <Btn icon={<Send size={14} />} onClick={() => { if (text) { setMsgs([...msgs, { who: "Laura Méndez", role: "customer", time: "now", text }]); setText("") } }}>Send</Btn>
+              <Btn disabled={!text.trim()} icon={<Send size={14} />} onClick={() => { if (text) { setMsgs([...msgs, { who: "Laura Méndez", role: "customer", time: "now", text }]); setText("") } }}>Send</Btn>
             </div>
           </div>
         </div>
@@ -400,7 +400,7 @@ export function CustomerHelp() {
         <div className="flex flex-wrap gap-2 px-6 pb-3">{["Where is my delivery?", "Send me my last invoice", "What documents do I need for cosmetics?"].map((q) => <Button key={q} onClick={() => setMsgs([...msgs, { me: true, text: q }])} className="rounded-full border border-border px-3 py-1 text-xs font-semibold text-body hover:border-brand">{q}</Button>)}</div>
         <div className="flex gap-2 border-t border-border p-3">
           <input value={t} onChange={(e) => setT(e.target.value)} placeholder="Ask anything…" className="h-10 flex-1 rounded-lg bg-surface px-3 text-sm outline-none" />
-          <Btn icon={<Send size={14} />} onClick={() => { if (t) { setMsgs([...msgs, { me: true, text: t }]); setT("") } }}>Send</Btn>
+          <Btn disabled={!t.trim()} icon={<Send size={14} />} onClick={() => { if (t) { setMsgs([...msgs, { me: true, text: t }]); setT("") } }}>Send</Btn>
         </div>
       </div>
     </PortalPage>

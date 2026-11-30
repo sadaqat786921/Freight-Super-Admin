@@ -211,10 +211,10 @@ function DeliveryDetailPage() {
               })}
             </div>
             <div className="flex items-center gap-2 border-t border-border p-3">
-              <Button className="rounded-lg p-2 text-muted hover:bg-neutral-bg"><Paperclip size={17} /></Button>
-              <Button className="rounded-lg p-2 text-muted hover:bg-neutral-bg"><Mic size={17} /></Button>
+              <Button aria-label="Attach a file" title="Attach a file" onClick={() => setMsgs([...msgs, { who: "Albert Flores", role: "team", time: "now", text: "Attached: delivery-note.pdf" }])} className="rounded-lg p-2 text-muted hover:bg-neutral-bg"><Paperclip size={17} /></Button>
+              <Button aria-label="Send a voice message" title="Send a voice message" onClick={() => setMsgs([...msgs, { who: "Albert Flores", role: "team", time: "now", text: "Voice message (0:12) · AI text: Please call the receiver 15 minutes before arrival." }])} className="rounded-lg p-2 text-muted hover:bg-neutral-bg"><Mic size={17} /></Button>
               <input value={text} onChange={(e) => setText(e.target.value)} onKeyDown={(e) => e.key === "Enter" && send()} placeholder="Write a message to everyone in this delivery..." className="h-10 flex-1 rounded-lg bg-surface px-3 text-sm outline-none" />
-              <Btn icon={<Send size={14} />} onClick={send}>Send</Btn>
+              <Btn icon={<Send size={14} />} onClick={send} disabled={!text.trim()}>Send</Btn>
             </div>
           </div>
           <div className="flex flex-col gap-5">

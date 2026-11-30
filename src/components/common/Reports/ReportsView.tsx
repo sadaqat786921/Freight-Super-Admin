@@ -1,3 +1,4 @@
+import { notify } from "@/components/ui/Toaster"
 import {
   ReportsData3,
   ReportsData4,
@@ -46,6 +47,8 @@ export default function ReportsView({ data }: {} & { data: ReportsData }) {
   const [industry, setIndustry] = useState<string | null>(null)
   const [datePreset, setDatePreset] = useState<DatePreset>("quarter")
   const [exportModal, setExportModal] = useState(false)
+  const [exportFormat, setExportFormat] = useState("CSV")
+  const [exportRange, setExportRange] = useState<DatePreset>(datePreset)
 
   // Resolve dataset
   let ds = leadType === "provider" ? toTransportationDS(BASE_12) : BASE_12
@@ -407,10 +410,11 @@ export default function ReportsView({ data }: {} & { data: ReportsData }) {
                 {ReportsData6.map((fmt) => (
                   <Button
                     key={fmt}
+                    onClick={() => setExportFormat(fmt)}
                     className={cn(
                       "flex-1 py-2.5 text-sm font-semibold rounded-xl",
-                      "text-brand!",
-                      "bg-shade-eef2ff!",
+                      exportFormat === fmt ? "text-brand!" : "text-muted!",
+                      exportFormat === fmt ? "bg-shade-eef2ff!" : "bg-neutral-bg!",
                       "preserve-127",
                     )}
                   >
@@ -430,6 +434,8 @@ export default function ReportsView({ data }: {} & { data: ReportsData }) {
                 DATE RANGE
               </label>
               <NativeSelect
+                value={exportRange}
+                onChange={(e) => setExportRange(e.target.value as DatePreset)}
                 className={cn(
                   "w-full px-3.5 py-2.5 text-sm rounded-lg outline-none",
                   "text-heading!",
@@ -445,7 +451,25 @@ export default function ReportsView({ data }: {} & { data: ReportsData }) {
             </div>
             <div className="flex gap-2">
               <Button
-                onClick={() => setExportModal(false)}
+                onClick={() => {
+                  const out = getSlice(ds, exportRange)
+                  setExportModal(false)
+                  if (exportFormat === "PDF") {
+                    window.setTimeout(() => window.print(), 100)
+                    return
+                  }
+                  const rows = [
+                    ["Period", "Leads", "Emails sent", "Reply rate %", leadType === "provider" ? "Onboarded" : "Deals closed"],
+                    ...out.labels.map((l, i) => [l, out.leads[i], out.emails[i], out.replyRate[i], out.deals[i]]),
+                  ]
+                  const blob = new Blob([rows.map((r) => r.join(",")).join("\n")], { type: "text/csv" })
+                  const a = document.createElement("a")
+                  a.href = URL.createObjectURL(blob)
+                  a.download = `extria-report-${exportRange}.csv`
+                  a.click()
+                  URL.revokeObjectURL(a.href)
+                  notify("Report downloaded")
+                }}
                 className={cn(
                   "flex-1 py-2.5 text-sm font-bold rounded-lg",
                   "bg-brand!",

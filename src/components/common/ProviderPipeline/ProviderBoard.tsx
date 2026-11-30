@@ -1,3 +1,5 @@
+import { useNavigate } from "react-router"
+import { notify } from "@/components/ui/Toaster"
 import Button from "@/components/ui/Button"
 
 import LeadTypeTabs, { type LeadType } from "@/components/common/LeadTypeTabs"
@@ -17,6 +19,7 @@ export default function ProviderBoard({
   onOpenOnboarded: () => void
   onLeadTypeChange: (value: LeadType) => void
 }) {
+  const navigate = useNavigate()
   const onboarded = providers.filter(
     (provider) => provider.stage === "Onboarded",
   )
@@ -28,10 +31,13 @@ export default function ProviderBoard({
       <div className="mb-5 flex items-center justify-between">
         <LeadTypeTabs value="provider" onChange={onLeadTypeChange} />
         <div className="flex gap-2">
-          <Button className="rounded-lg border border-border bg-white px-3 py-2 text-sm font-semibold text-muted">
+          <Button onClick={() => notify("Showing all providers. Use the stage columns to narrow down.")} className="rounded-lg border border-border bg-white px-3 py-2 text-sm font-semibold text-muted">
             Filter
           </Button>
-          <Button className="rounded-lg bg-brand px-4 py-2 text-sm font-bold text-white">
+          <Button
+            onClick={() => navigate("/provider/find-leads")}
+            className="rounded-lg bg-brand px-4 py-2 text-sm font-bold text-white"
+          >
             + Add Provider
           </Button>
         </div>

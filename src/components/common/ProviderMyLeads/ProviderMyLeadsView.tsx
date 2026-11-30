@@ -1,3 +1,5 @@
+import { useNavigate } from "react-router"
+import { notify } from "@/components/ui/Toaster"
 import {
   ProviderMyLeadsData7,
   ProviderMyLeadsData8,
@@ -29,11 +31,15 @@ export default function ProviderMyLeadsView({
 
   const [selected, setSelected] = useState<Provider | null>(null)
   const [tab, setTab] = useState<DetailTab>("overview")
+  const navigate = useNavigate()
   const [query, setQuery] = useState("")
+  const [chip, setChip] = useState("All Providers")
   const [review, setReview] = useState(false)
   const [correct, setCorrect] = useState(false)
-  const visible = providers.filter((provider) =>
-    provider.company.toLowerCase().includes(query.toLowerCase()),
+  const visible = providers.filter(
+    (provider) =>
+      provider.company.toLowerCase().includes(query.toLowerCase()) &&
+      (chip === "All Providers" || provider.verification === chip),
   )
 
   if (selected) {
@@ -58,10 +64,10 @@ export default function ProviderMyLeadsView({
                 Manual Review
               </Button>
             )}
-            <Button className="rounded-lg bg-danger-bg px-4 py-2 text-sm font-bold text-danger">
+            <Button onClick={() => { notify(`${selected.company} rejected. This is saved in the lead history.`); setSelected(null) }} className="rounded-lg bg-danger-bg px-4 py-2 text-sm font-bold text-danger">
               Reject
             </Button>
-            <Button className="rounded-lg bg-brand px-4 py-2 text-sm font-bold text-white">
+            <Button onClick={() => { notify(`${selected.company} approved and added to the provider Pipeline`); navigate("/provider/pipeline") }} className="rounded-lg bg-brand px-4 py-2 text-sm font-bold text-white">
               Approve & Add to Pipeline
             </Button>
           </div>
@@ -133,7 +139,7 @@ export default function ProviderMyLeadsView({
               </div>
               <div className="p-6">
                 {tab === "overview" && <Overview provider={selected} />}
-                {tab === "evidence" && <Evidence />}
+                {tab === "evidence" && <Evidence onCorrect={() => setCorrect(true)} />}
                 {tab === "contacts" && <Contacts provider={selected} />}
                 {tab === "activity" && <Activity />}
               </div>
@@ -174,14 +180,15 @@ export default function ProviderMyLeadsView({
             className="w-full bg-transparent text-sm outline-none"
           />
         </div>
-        {ProviderMyLeadsData8.map((filter, index) => (
+        {ProviderMyLeadsData8.map((filter) => (
           <Button
             key={filter}
+            onClick={() => setChip(filter)}
             className={cn(
               "rounded-full border px-3.5 py-1.5 text-xs font-semibold",
-              index === 0 ? "bg-brand-light!" : "bg-white!",
-              index === 0 ? "text-brand!" : "text-muted!",
-              index === 0 ? "border-brand!" : "border-border!",
+              filter === chip ? "bg-brand-light!" : "bg-white!",
+              filter === chip ? "text-brand!" : "text-muted!",
+              filter === chip ? "border-brand!" : "border-border!",
             )}
           >
             {filter}

@@ -31,12 +31,16 @@ export default function LeadDetailScreen({
   correctDataModal,
   setCorrectDataModal,
   onLeadTypeChange,
+  onReject,
+  onApprove,
 }: {
   lead: Lead
   activeTab: SlideTab
   setActiveTab: (t: SlideTab) => void
   onBack: () => void
   onReview: () => void
+  onReject: () => void
+  onApprove: () => void
   manualReviewModal: Lead | null
   setManualReviewModal: (l: Lead | null) => void
   correctDataModal: boolean
@@ -114,6 +118,7 @@ export default function LeadDetailScreen({
             </Button>
           )}
           <Button
+            onClick={onReject}
             className={cn(
               "flex items-center gap-2 px-4 py-2 text-sm font-bold rounded-lg",
               "bg-danger-bg!",
@@ -125,6 +130,7 @@ export default function LeadDetailScreen({
             Reject / Disqualify
           </Button>
           <Button
+            onClick={onApprove}
             className={cn(
               "flex items-center gap-2 px-4 py-2 text-sm font-bold rounded-lg",
               "bg-brand!",

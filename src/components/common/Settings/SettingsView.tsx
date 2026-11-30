@@ -1,3 +1,5 @@
+import { useSearchParams } from "react-router"
+import { notify } from "@/components/ui/Toaster"
 import useDataState from "@/hooks/useDataState"
 import {
   SettingsData1,
@@ -70,7 +72,29 @@ export default function SettingsView({ data }: {} & { data: SettingsData }) {
 
   const settingsForm = useSettingsForm()
   const navigate = useNavigation()
-  const [activeSection, setActiveSection] = useState<SettingsSection>("users")
+  const [searchParams] = useSearchParams()
+  const [activeSection, setActiveSection] = useState<SettingsSection>(
+    (sections.find((x) => x.id === searchParams.get("section"))?.id ||
+      "users") as SettingsSection,
+  )
+  const [exclusions, setExclusions] = useState(SettingsData5)
+  const [suppressed, setSuppressed] = useState(SettingsData8)
+  const [auditRows, setAuditRows] = useState(SettingsData10)
+  const [jobs, setJobs] = useState(SettingsData13)
+  const [sourcesState, setSourcesState] = useState(SettingsData6)
+  const [inbox, setInbox] = useState<string | null>(null)
+  const [ruleType, setRuleType] = useState("Domain")
+  const [ruleValue, setRuleValue] = useState("")
+  const addAudit = (action: string, detail: string) => {
+    const ts = new Date().toLocaleString("en-GB", {
+      day: "numeric",
+      month: "short",
+      year: "numeric",
+      hour: "2-digit",
+      minute: "2-digit",
+    })
+    setAuditRows((rows) => [{ ts, user: "Albert Flores", action, detail }, ...rows])
+  }
   const [connectEmailModal, setConnectEmailModal] = useState(false)
   const [addExclusionModal, setAddExclusionModal] = useState(false)
   const [troubleshootModal, setTroubleshootModal] = useState<string | null>(
@@ -371,8 +395,8 @@ export default function SettingsView({ data }: {} & { data: SettingsData }) {
                     <Text className={cn("text-heading!", "preserve-163")}>
                       Inbox Status
                     </Text>
-                    <Pill variant="danger" dot>
-                      Not Connected
+                    <Pill variant={inbox ? "success" : "danger"} dot>
+                      {inbox ? `Connected · ${inbox}` : "Not Connected"}
                     </Pill>
                   </div>
                 </div>
@@ -381,9 +405,21 @@ export default function SettingsView({ data }: {} & { data: SettingsData }) {
                   monitor replies, classify them with AI, and trigger automated
                   follow-up logic.
                 </Text>
-                <PrimaryBtn onClick={() => setConnectEmailModal(true)}>
-                  Connect Inbox
-                </PrimaryBtn>
+                {inbox ? (
+                  <SecondaryBtn
+                    onClick={() => {
+                      addAudit("Inbox disconnected", inbox)
+                      setInbox(null)
+                      notify("Inbox disconnected")
+                    }}
+                  >
+                    Disconnect Inbox
+                  </SecondaryBtn>
+                ) : (
+                  <PrimaryBtn onClick={() => setConnectEmailModal(true)}>
+                    Connect Inbox
+                  </PrimaryBtn>
+                )}
               </Card>
             </div>
           </div>
@@ -592,7 +628,7 @@ export default function SettingsView({ data }: {} & { data: SettingsData }) {
                   </tr>
                 </thead>
                 <tbody>
-                  {SettingsData5.map((r, i) => (
+                  {exclusions.map((r, i) => (
                     <tr
                       key={i}
                       style={{
@@ -633,7 +669,14 @@ export default function SettingsView({ data }: {} & { data: SettingsData }) {
                         {r.by}
                       </td>
                       <td className="px-5 py-4">
-                        <Button className={cn("text-danger!", "preserve-176")}>
+                        <Button
+                          onClick={() => {
+                            setExclusions((rows) => rows.filter((x) => x !== r))
+                            addAudit("Exclusion rule removed", `${r.type}: ${r.value}`)
+                            notify("Rule removed")
+                          }}
+                          className={cn("text-danger!", "preserve-176")}
+                        >
                           Remove
                         </Button>
                       </td>
@@ -653,7 +696,7 @@ export default function SettingsView({ data }: {} & { data: SettingsData }) {
               Connected data sources used for lead enrichment and qualification.
             </Text>
             <div className="flex flex-col gap-3 mt-5">
-              {SettingsData6.map((source) => (
+              {sourcesState.map((source) => (
                 <Card key={source.name} className="p-5">
                   <div className="flex items-center justify-between">
                     <div className="flex items-center gap-3">
@@ -758,7 +801,7 @@ export default function SettingsView({ data }: {} & { data: SettingsData }) {
                   </tr>
                 </thead>
                 <tbody>
-                  {SettingsData8.map((c, i) => (
+                  {suppressed.map((c, i) => (
                     <tr
                       key={i}
                       style={{
@@ -810,7 +853,14 @@ export default function SettingsView({ data }: {} & { data: SettingsData }) {
                         {c.date}
                       </td>
                       <td className="px-5 py-4">
-                        <Button className={cn("text-danger!", "preserve-176")}>
+                        <Button
+                          onClick={() => {
+                            setSuppressed((rows) => rows.filter((x) => x !== c))
+                            addAudit("Removed from suppression list", `${c.name} · ${c.email}`)
+                            notify(`${c.name} can be contacted again`)
+                          }}
+                          className={cn("text-danger!", "preserve-176")}
+                        >
                           Remove
                         </Button>
                       </td>
@@ -845,7 +895,7 @@ export default function SettingsView({ data }: {} & { data: SettingsData }) {
                   </tr>
                 </thead>
                 <tbody>
-                  {SettingsData10.map((row, i) => (
+                  {auditRows.map((row, i) => (
                     <tr
                       key={i}
                       style={{
@@ -1104,7 +1154,14 @@ export default function SettingsView({ data }: {} & { data: SettingsData }) {
             </div>
 
             <div className="mt-4">
-              <PrimaryBtn onClick={() => {}}>Save Sequence Settings</PrimaryBtn>
+              <PrimaryBtn
+                onClick={() => {
+                  addAudit("Email sequence updated", seqSteps.map((x) => `Day ${x.day}`).join(", "))
+                  notify("Sequence settings saved. New sequences will use them.")
+                }}
+              >
+                Save Sequence Settings
+              </PrimaryBtn>
             </div>
           </div>
         )}
@@ -1121,7 +1178,7 @@ export default function SettingsView({ data }: {} & { data: SettingsData }) {
               Workflow Monitoring
             </Button>
             <div className="flex flex-col gap-3 mt-5">
-              {SettingsData13.map((job, i) => (
+              {jobs.map((job, i) => (
                 <Card key={i} className="p-5">
                   <div className="flex items-center justify-between">
                     <div className="flex items-center gap-3">
@@ -1162,6 +1219,17 @@ export default function SettingsView({ data }: {} & { data: SettingsData }) {
                       </Pill>
                       {job.status === "failed" && (
                         <Button
+                          onClick={() => {
+                            setJobs((all) =>
+                              all.map((x) =>
+                                x === job
+                                  ? { ...x, status: "running", lastRun: "just now", info: "Restarted by Albert Flores" }
+                                  : x,
+                              ),
+                            )
+                            addAudit("Workflow restarted", job.name)
+                            notify(`${job.name} restarted`)
+                          }}
                           className={cn(
                             "bg-danger-bg!",
                             "text-danger!",
@@ -1208,6 +1276,7 @@ export default function SettingsView({ data }: {} & { data: SettingsData }) {
               access: [...data.access],
             }
             setUsersState((prev) => [...prev, newUser])
+              addAudit("User created", `${newUser.name} · ${newUser.role}`)
             setFlow({ mode: "success", user: newUser })
           }
 
@@ -1935,6 +2004,7 @@ export default function SettingsView({ data }: {} & { data: SettingsData }) {
                 u.id === flow.userId ? { ...u, active: false } : u,
               ),
             )
+            addAudit("User deactivated", user.name)
             setFlow({ mode: "none" })
           }
           return (
@@ -2057,6 +2127,7 @@ export default function SettingsView({ data }: {} & { data: SettingsData }) {
                 u.id === flow.userId ? { ...u, active: true } : u,
               ),
             )
+            addAudit("User reactivated", user.name)
             setFlow({ mode: "none" })
           }
           return (
@@ -2178,6 +2249,7 @@ export default function SettingsView({ data }: {} & { data: SettingsData }) {
                 u.id === flow.userId ? { ...u, access: [...flow.access] } : u,
               ),
             )
+            addAudit("Access changed", `${user.name} · ${flow.access.length} sections`)
             setFlow({ mode: "none" })
           }
 
@@ -2478,6 +2550,12 @@ export default function SettingsView({ data }: {} & { data: SettingsData }) {
             {SettingsData16.map((p) => (
               <Button
                 key={p.name}
+                onClick={() => {
+                  setInbox(p.name)
+                  setConnectEmailModal(false)
+                  addAudit("Inbox connected", p.name)
+                  notify(`${p.name} connected`)
+                }}
                 onMouseEnter={(e) =>
                   ((e.currentTarget as HTMLElement).style.borderColor =
                     "var(--color-brand)")
@@ -2513,7 +2591,7 @@ export default function SettingsView({ data }: {} & { data: SettingsData }) {
           <ModalTitle>Add Exclusion Rule</ModalTitle>
           <div className="flex flex-col gap-4 mb-5">
             <Field label="RULE TYPE">
-              <DesignSelect value="Domain" onChange={() => {}}>
+              <DesignSelect value={ruleType} onChange={setRuleType}>
                 <option>Domain</option>
                 <option>Company Name</option>
                 <option>Country</option>
@@ -2523,14 +2601,26 @@ export default function SettingsView({ data }: {} & { data: SettingsData }) {
             <Field label="VALUE">
               <DesignInput
                 type="text"
-                value=""
-                onChange={() => {}}
+                value={ruleValue}
+                onChange={setRuleValue}
                 placeholder="e.g. @competitor.com"
               />
             </Field>
           </div>
           <ModalActions>
-            <PrimaryBtn onClick={() => setAddExclusionModal(false)}>
+            <PrimaryBtn
+              disabled={!ruleValue.trim()}
+              onClick={() => {
+                setExclusions((rows) => [
+                  { type: ruleType, value: ruleValue.trim(), added: "Today", by: "Albert Flores" },
+                  ...rows,
+                ])
+                addAudit("Exclusion rule added", `${ruleType}: ${ruleValue.trim()}`)
+                notify("Rule added")
+                setRuleValue("")
+                setAddExclusionModal(false)
+              }}
+            >
               Add Rule
             </PrimaryBtn>
             <SecondaryBtn onClick={() => setAddExclusionModal(false)}>
@@ -2586,7 +2676,17 @@ export default function SettingsView({ data }: {} & { data: SettingsData }) {
             ))}
           </ul>
           <ModalActions>
-            <PrimaryBtn onClick={() => setTroubleshootModal(null)}>
+            <PrimaryBtn
+              onClick={() => {
+                const name = troubleshootModal
+                setSourcesState((all) =>
+                  all.map((x) => (x.name === name ? { ...x, status: "healthy", lastSync: "just now" } : x)),
+                )
+                addAudit("Connection restored", name)
+                notify(`${name} reconnected`)
+                setTroubleshootModal(null)
+              }}
+            >
               Retry Connection
             </PrimaryBtn>
             <SecondaryBtn onClick={() => setTroubleshootModal(null)}>

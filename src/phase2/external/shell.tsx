@@ -5,6 +5,7 @@ import Logo from "@/components/common/Logo"
 import Text from "@/components/ui/Text"
 import Button from "@/components/ui/Button"
 import cn from "@/utils/cn"
+import { notify } from "@/components/ui/Toaster"
 
 /* ---------- Web portal layout (customer / carrier) ---------- */
 export function PortalLayout({
@@ -46,7 +47,7 @@ export function PortalLayout({
           ))}
         </nav>
         <div className="ml-auto flex items-center gap-4">
-          <Button className="relative text-white/60 hover:text-white"><Bell size={18} /><span className="absolute -right-0.5 -top-0.5 h-2 w-2 rounded-full bg-danger" /></Button>
+          <Button aria-label="Notifications" title="Notifications" onClick={() => notify("You are up to date. New updates also arrive by email.")} className="relative text-white/60 hover:text-white"><Bell size={18} /><span className="absolute -right-0.5 -top-0.5 h-2 w-2 rounded-full bg-danger" /></Button>
           <div className="flex items-center gap-2.5">
             <div className="flex h-8 w-8 items-center justify-center rounded-full bg-brand text-xs font-bold text-white">
               {user.split(" ").map((p) => p[0]).join("")}

@@ -1,3 +1,4 @@
+import { notify } from "@/components/ui/Toaster"
 import { useState, type ReactNode } from "react"
 import { useNavigate } from "react-router"
 import {
@@ -167,6 +168,7 @@ export function CustomerApp() {
    ===================================================================== */
 export function CarrierApp() {
   const [at, setAt] = useState("offers")
+  const [declined, setDeclined] = useState<string[]>([])
   const [van, setVan] = useState("")
   const [drv, setDrv] = useState("")
   const tab = at === "offers" || at === "assign" ? "jobs" : at === "active" || at === "problem" ? "active" : at
@@ -180,13 +182,13 @@ export function CarrierApp() {
       <Phone tab={tab} onTab={(t) => setAt(t === "jobs" ? "offers" : t)} tabs={[{ id: "jobs", label: "Offers", icon: Package }, { id: "active", label: "Active", icon: Truck }, { id: "pay", label: "Payments", icon: Wallet }, { id: "card", label: "Score", icon: Star }]}>
         {at === "offers" && (
           <div className="flex flex-col">
-            <MHeader title="Job offers" sub="Iberia Express Cargo · 2 new" />
+            <MHeader title="Job offers" sub={`Iberia Express Cargo · ${2 - declined.length} new`} />
             <div className="flex flex-col gap-3 p-4">
-              {[["Barcelona → Munich", "Tomorrow 09:00 · Lithium batteries", "€1,690", 42], ["Valencia → Marseille", "Wed 06:00 · Chilled food", "€1,240", 118]].map(([r, s, p, m]) => (
+              {[["Barcelona → Munich", "Tomorrow 09:00 · Lithium batteries", "€1,690", 42], ["Valencia → Marseille", "Wed 06:00 · Chilled food", "€1,240", 118]].filter(([r]) => !declined.includes(r as string)).map(([r, s, p, m]) => (
                 <MCard key={r as string}>
                   <div className="flex items-start justify-between"><div><Text className="text-sm font-bold text-heading">{r}</Text><Text className="mt-0.5 text-xs text-muted">{s}</Text></div><Text className="text-lg font-extrabold text-heading">{p}</Text></div>
                   <Text className="mt-2 flex items-center gap-1 text-xs font-semibold text-shade-d97706"><Clock size={12} /> {m} min left to reply</Text>
-                  <div className="mt-3 grid grid-cols-2 gap-2"><MBtn kind="outline" className="h-10">Decline</MBtn><MBtn className="h-10" onClick={() => setAt("assign")}>Accept</MBtn></div>
+                  <div className="mt-3 grid grid-cols-2 gap-2"><MBtn kind="outline" className="h-10" onClick={() => { setDeclined([...declined, r as string]); notify("Offer declined. The dispatcher has been told.") }}>Decline</MBtn><MBtn className="h-10" onClick={() => setAt("assign")}>Accept</MBtn></div>
                 </MCard>
               ))}
             </div>

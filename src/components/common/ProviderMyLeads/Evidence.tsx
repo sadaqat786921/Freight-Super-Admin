@@ -3,7 +3,7 @@ import Text from "@/components/ui/Text"
 
 import { facts } from "@/mock/ProviderMyLeads"
 import Badge from "@/components/common/ProviderMyLeads/Badge"
-export default function Evidence() {
+export default function Evidence({ onCorrect }: { onCorrect: () => void }) {
   return (
     <div>
       <div className="mb-4 flex items-center justify-between">
@@ -15,7 +15,10 @@ export default function Evidence() {
             Every fact shows how strongly it is supported.
           </Text>
         </div>
-        <Button className="rounded-lg border border-border px-3 py-2 text-sm font-semibold text-body">
+        <Button
+          onClick={onCorrect}
+          className="rounded-lg border border-border px-3 py-2 text-sm font-semibold text-body"
+        >
           Correct Data
         </Button>
       </div>

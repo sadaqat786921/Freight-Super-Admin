@@ -1,3 +1,4 @@
+import { notify } from "@/components/ui/Toaster"
 import useDataState from "@/hooks/useDataState"
 import { ProviderMessagesData1 } from "@/mock/ProviderMessages"
 import cn from "@/utils/cn"
@@ -174,17 +175,18 @@ export default function ProviderMessagesView({
           </div>
           <div className="flex items-center gap-2 border-t border-shade-e9ebf0 bg-white px-7 py-4">
             <Button
-              onClick={() =>
+              onClick={() => {
                 setReviewed((current) => [...current, selected.id])
-              }
+                notify("Marked as reviewed")
+              }}
               className="rounded-lg border border-border px-4 py-2 text-sm font-semibold text-body"
             >
               Mark Reviewed
             </Button>
-            <Button className="rounded-lg border border-border px-4 py-2 text-sm font-semibold text-body">
+            <Button onClick={() => notify(`${selected.sender} reassigned to Sofia Marin. She has been told.`)} className="rounded-lg border border-border px-4 py-2 text-sm font-semibold text-body">
               Reassign
             </Button>
-            <Button className="ml-auto rounded-lg bg-brand px-4 py-2 text-sm font-bold text-white">
+            <Button onClick={() => { setReviewed((current) => [...current, selected.id]); notify(`Relationship established with ${selected.company}. Added to the provider Pipeline.`) }} className="ml-auto rounded-lg bg-brand px-4 py-2 text-sm font-bold text-white">
               Mark as Relationship Established
             </Button>
           </div>

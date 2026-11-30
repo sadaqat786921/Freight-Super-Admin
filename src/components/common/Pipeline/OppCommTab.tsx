@@ -1,3 +1,4 @@
+import { notify } from "@/components/ui/Toaster"
 import cn from "@/utils/cn"
 import {
   ArrowLeft as LucideArrowLeft,
@@ -193,6 +194,7 @@ export default function OppCommTab({
                   </Button>
                 )}
                 <Button
+                  onClick={() => notify("Marked as not relevant. The AI will learn from this.")}
                   className={cn(
                     "px-4 py-2.5 text-sm font-semibold rounded-xl",
                     "bg-danger-bg!",
@@ -203,6 +205,7 @@ export default function OppCommTab({
                   Not Relevant
                 </Button>
                 <Button
+                  onClick={() => notify("Sent to manual review. A team member will check it.")}
                   className={cn(
                     "px-4 py-2.5 text-sm font-semibold rounded-xl",
                     "bg-neutral-bg!",

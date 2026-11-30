@@ -1,3 +1,4 @@
+import { notify } from "@/components/ui/Toaster"
 import cn from "@/utils/cn"
 import Button from "@/components/ui/Button"
 import InputControl from "@/components/ui/InputControl"
@@ -213,11 +214,29 @@ export default function DashboardLayout() {
             <Search size={14} className="extria-search-icon" />
             <InputControl
               type="text"
-              placeholder="Search..."
+              placeholder="Go to a section..."
+              aria-label="Go to a section"
               className="extria-search-input"
+              onKeyDown={(e) => {
+                if (e.key !== "Enter") return
+                const q = e.currentTarget.value.trim().toLowerCase()
+                const hit = navItems.find(
+                  (item) => canSee(item.id) && item.label.toLowerCase().includes(q),
+                )
+                if (q && hit) {
+                  onNavigate(hit.id as Page)
+                  e.currentTarget.value = ""
+                } else notify("No section matches that. Try Deliveries, Carriers or Pipeline.")
+              }}
             />
           </div>
-          <Button className="extria-bell-btn">
+          <Button
+            className="extria-bell-btn"
+            aria-label="Alerts"
+            onClick={() =>
+              canSee("alerts") ? onNavigate("alerts" as Page) : notify("No new notifications")
+            }
+          >
             <Bell size={18} />
             <span className="extria-bell-dot" />
           </Button>

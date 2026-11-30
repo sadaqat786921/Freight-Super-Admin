@@ -1,3 +1,6 @@
+import { useNavigate } from "react-router"
+import useDataState from "@/hooks/useDataState"
+import { notify } from "@/components/ui/Toaster"
 import { MyLeadsData3, MyLeadsData4 } from "@/mock/MyLeads"
 import cn from "@/utils/cn"
 import { ArrowLeft as LucideArrowLeft } from "lucide-react"
@@ -30,7 +33,14 @@ export default function MyLeadsView({ data }: {} & { data: MyLeadsData }) {
   const [selectedIds, setSelectedIds] = useState<Set<number>>(new Set())
   const [pushModal, setPushModal] = useState(false)
 
-  const filtered = leads.filter((l) => {
+  const navigate = useNavigate()
+  const [leadList, setLeadList] = useDataState(leads)
+  const setStatus = (lead: Lead, status: Lead["status"]) => {
+    setLeadList((all) => all.map((l) => (l.id === lead.id ? { ...l, status } : l)))
+    setSelectedLead({ ...lead, status })
+  }
+
+  const filtered = leadList.filter((l) => {
     const matchSearch =
       !search ||
       l.company.toLowerCase().includes(search.toLowerCase()) ||
@@ -93,6 +103,15 @@ export default function MyLeadsView({ data }: {} & { data: MyLeadsData }) {
         correctDataModal={correctDataModal}
         setCorrectDataModal={setCorrectDataModal}
         onLeadTypeChange={setLeadType}
+        onReject={() => {
+          setStatus(selectedLead, "Rejected")
+          notify(`${selectedLead.company} rejected. This is saved in the lead history.`)
+        }}
+        onApprove={() => {
+          setStatus(selectedLead, "Qualified")
+          notify(`${selectedLead.company} approved and added to the Pipeline`)
+          navigate("/pipeline")
+        }}
       />
     )
   }
@@ -428,6 +447,7 @@ export default function MyLeadsView({ data }: {} & { data: MyLeadsData }) {
           eligible={eligibleSelected.length}
           blocked={selectedIds.size - eligibleSelected.length}
           onConfirm={() => {
+            notify(`${eligibleSelected.length} lead${eligibleSelected.length !== 1 ? "s" : ""} added to the Pipeline`)
             setPushModal(false)
             setSelectedIds(new Set())
           }}
