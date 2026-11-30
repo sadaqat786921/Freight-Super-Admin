@@ -1,13 +1,14 @@
 import { useState } from "react"
 import { useNavigate, useParams } from "react-router"
-import { BadgeCheck, Camera, CheckCircle2, Download, Languages, MapPin, Mic, Package, Paperclip, Plus, Send, Sparkles, Star, XCircle } from "lucide-react"
+import { Clock3, MessageSquare, Phone, BadgeCheck, Camera, CheckCircle2, Download, Languages, MapPin, Mic, Package, Paperclip, Plus, Send, Sparkles, Star, XCircle } from "lucide-react"
 import Text from "@/components/ui/Text"
 import Button from "@/components/ui/Button"
 import Logo from "@/components/common/Logo"
-import { AIBox, Bar, Btn, DataTable, Field, Initials, KV, Panel, Row, Status, Td, TwoLine, inputCls, useToast } from "@/phase2/ui"
-import { MiniMap, PortalLayout, PortalPage, Stepper, UploadBox } from "@/phase2/external/shell"
+import { AIBox, Bar, Btn, DataTable, Field, Initials, KV, Modal, Panel, Row, Status, Td, TwoLine, inputCls, useToast } from "@/phase2/ui"
+import { CodeCheck, MiniMap, PortalLayout, PortalPage, Stepper, UploadBox } from "@/phase2/external/shell"
 import { deliveries, docRules, invoices, roomMessages } from "@/phase2/data"
 import cn from "@/utils/cn"
+import { LiveMap } from "@/phase2/map"
 
 const me = deliveries.filter((d) => d.customerId === "c1" || d.customerId === "c3")
 
@@ -29,6 +30,8 @@ export function CustomerSignup() {
   const [step, setStep] = useState(0)
   const [up, setUp] = useState<Record<string, boolean>>({})
   const [kyc, setKyc] = useState<"idle" | "checking" | "done">("idle")
+  const [tries, setTries] = useState(0)
+  const [waiting, setWaiting] = useState(false)
   const steps = ["Welcome", "Password", "Company", "Company papers", "ID check", "Done"]
   return (
     <div className="flex h-full flex-col overflow-auto bg-canvas">
@@ -50,7 +53,7 @@ export function CustomerSignup() {
               <Field label="Email"><input className={inputCls} defaultValue="l.mendez@iberiapharma.es" disabled /></Field>
               <Field label="Password"><input type="password" className={inputCls} defaultValue="secretpass" /></Field>
               <label className="flex items-center gap-2 text-sm text-body"><input type="checkbox" defaultChecked /> I accept the Terms and the Privacy Policy</label>
-              <Btn className="w-fit" onClick={() => setStep(2)}>Continue</Btn>
+              <CodeCheck to="l.mendez@iberiapharma.es" onDone={() => setStep(2)} />
             </div>
           )}
           {step === 2 && (
@@ -86,14 +89,32 @@ export function CustomerSignup() {
               </div>
               {kyc === "idle" && <Btn className="w-fit" onClick={() => { setKyc("checking"); window.setTimeout(() => setKyc("done"), 1400) }}>Take Photos & Check</Btn>}
               {kyc === "checking" && <AIBox title="Checking…">The ID-check tool is comparing your selfie with your ID and checking your company papers.</AIBox>}
-              {kyc === "done" && <Btn className="w-fit" onClick={() => setStep(5)}>See Result</Btn>}
+              {kyc === "done" && tries === 0 && (
+                <div className="flex flex-col gap-3 rounded-xl border border-shade-fde68a bg-warning-bg p-4">
+                  <Text className="text-sm font-bold text-heading">Not yet: we could not read your selfie</Text>
+                  <Text className="text-sm text-body">The photo was too dark. Please take it again in good light. Or, if you prefer, the EXTRIA team can check your papers by hand.</Text>
+                  <div className="flex gap-2">
+                    <Btn onClick={() => { setTries(1); setKyc("checking"); window.setTimeout(() => setKyc("done"), 1200) }}>Take Selfie Again</Btn>
+                    <Btn kind="outline" onClick={() => { setWaiting(true); setStep(5) }}>Ask EXTRIA to Check</Btn>
+                  </div>
+                </div>
+              )}
+              {kyc === "done" && tries > 0 && <Btn className="w-fit" onClick={() => setStep(5)}>See Result</Btn>}
             </div>
           )}
-          {step === 5 && (
+          {step === 5 && waiting && (
+            <div className="flex flex-col items-center gap-3 py-4 text-center">
+              <div className="flex h-16 w-16 items-center justify-center rounded-full bg-warning-bg text-shade-d97706"><Clock3 size={30} /></div>
+              <Text className="text-2xl font-bold text-heading">The EXTRIA team is checking</Text>
+              <Text className="max-w-md text-sm text-muted">Usually within 2 working hours. We will email you and send a message in the app. Still missing: <b>a clear selfie</b>.</Text>
+              <div className="flex gap-2"><Btn kind="outline" onClick={() => { setWaiting(false); setStep(4); setKyc("idle"); setTries(1) }}>Take Selfie Again Now</Btn><Btn onClick={() => go("/portal")}>Close</Btn></div>
+            </div>
+          )}
+          {step === 5 && !waiting && (
             <div className="flex flex-col items-center gap-3 py-4 text-center">
               <div className="flex h-16 w-16 items-center justify-center rounded-full bg-success-bg text-success"><BadgeCheck size={32} /></div>
               <Text className="text-2xl font-bold text-heading">You are verified</Text>
-              <Text className="max-w-md text-sm text-muted">Iberia Pharma Labs can now book deliveries. If a check had needed more papers, this screen would say exactly what was missing, and the EXTRIA team would also review it.</Text>
+              <Text className="max-w-md text-sm text-muted">Iberia Pharma Labs can now book deliveries. The verified badge shows on your account, in the app and for the EXTRIA team.</Text>
               <Btn className="mt-2" onClick={() => go("/portal/customer")}>Go to Home</Btn>
             </div>
           )}
@@ -145,7 +166,8 @@ export function CustomerNewDelivery() {
   const [step, setStep] = useState(0)
   const [goods, setGoods] = useState("Vaccines in insulated boxes, 12 pallets, must stay between 2 and 8 °C")
   const [ai, setAi] = useState<"idle" | "thinking" | "done">("idle")
-  const cat = "Pharma (2–8 °C)"
+  const [cat, setCat] = useState("Pharma (2–8 °C)")
+  const [photos, setPhotos] = useState(3)
   const needed = docRules[cat]
   const [up, setUp] = useState<Record<string, "ok" | "bad">>({})
   const allOk = needed.every((n) => up[n] === "ok")
@@ -159,7 +181,7 @@ export function CustomerNewDelivery() {
             <div className="flex flex-col gap-4">
               <Text className="text-lg font-bold text-heading">Where and when?</Text>
               <div className="grid grid-cols-2 gap-3">
-                <Field label="Pickup address"><select className={inputCls}><option>Warehouse · Carrer de la Indústria 88, Barcelona</option></select></Field>
+                <Field label="Pickup address"><select className={inputCls}><option>Warehouse · Carrer de la Indústria 88, Barcelona</option><option>Lyon distribution centre · Rue de Gerland 120</option><option>Madrid hospital hub · Calle de Alcalá 410</option><option>New address…</option></select></Field>
                 <Field label="Drop-off address"><input className={inputCls} defaultValue="Rue de Gerland 120, 69007 Lyon, France" /></Field>
                 <Field label="Pickup date"><input className={inputCls} defaultValue="Tue 1 Dec 2026" /></Field>
                 <Field label="Time window"><input className={inputCls} defaultValue="08:00 – 10:00" /></Field>
@@ -174,15 +196,15 @@ export function CustomerNewDelivery() {
               <div className="grid grid-cols-3 gap-3">
                 <Field label="Pallets"><input className={inputCls} defaultValue="12" /></Field>
                 <Field label="Total weight"><input className={inputCls} defaultValue="1,850 kg" /></Field>
-                <Field label="Photos"><Button className="flex h-10 items-center justify-center gap-2 rounded-lg border border-dashed border-border text-sm text-muted"><Camera size={15} /> 3 photos added</Button></Field>
+                <Field label="Photos"><Button onClick={() => setPhotos(photos + 1)} className="flex h-10 items-center justify-center gap-2 rounded-lg border border-dashed border-border text-sm text-muted"><Camera size={15} /> {photos ? `${photos} photo${photos > 1 ? "s" : ""} added · add more` : "Add photos"}</Button></Field>
               </div>
               {ai === "idle" && <Btn className="w-fit" icon={<Sparkles size={14} />} onClick={() => { setAi("thinking"); window.setTimeout(() => setAi("done"), 1200) }}>Check My Goods</Btn>}
               {ai === "thinking" && <AIBox title="Reading your description…">Working out what kind of goods these are.</AIBox>}
               {ai === "done" && (
                 <>
-                  <AIBox title="Your goods are: Pharma (2–8 °C)">
-                    Because these are temperature-controlled medicines, the law requires {needed.length} documents. We will also only offer this job to carriers with refrigerated vans and pharma training.
-                    <div className="mt-2 flex items-center gap-2 text-xs"><span className="text-muted">Not right?</span><select className="h-7 rounded-md border border-border bg-white px-2 text-xs"><option>Pharma (2–8 °C)</option><option>Cosmetics</option><option>Food (chilled)</option><option>Electronics</option><option>Dangerous goods</option></select></div>
+                  <AIBox title={`Your goods are: ${cat}`}>
+                    {cat.startsWith("Pharma") ? "Because these are temperature-controlled medicines, the law requires" : "For this kind of goods you need"} {needed.length} documents: {needed.join(", ")}. We only offer the job to carriers who are allowed to carry it.
+                    <div className="mt-2 flex items-center gap-2 text-xs"><span className="text-muted">Not right? Change it:</span><select aria-label="Goods category" value={cat} onChange={(e) => { setCat(e.target.value); setUp({}) }} className="h-7 rounded-md border border-border bg-white px-2 text-xs">{Object.keys(docRules).map((k) => <option key={k}>{k}</option>)}</select></div>
                   </AIBox>
                   <Btn className="w-fit" onClick={() => setStep(2)}>Continue to Documents</Btn>
                 </>
@@ -197,7 +219,7 @@ export function CustomerNewDelivery() {
                 <div key={n} className="flex flex-col gap-1.5">
                   <UploadBox label={n} done={up[n] === "ok"} onDone={() => setUp({ ...up, [n]: i === 0 && !up[n] ? "bad" : "ok" })} />
                   {up[n] === "bad" && (
-                    <div className="flex items-center gap-2 rounded-lg bg-danger-bg px-3 py-2 text-xs font-semibold text-danger"><XCircle size={14} /> This GDP certificate expired on 20 Nov 2026. Please upload the current one.</div>
+                    <div className="flex items-center gap-2 rounded-lg bg-danger-bg px-3 py-2 text-xs font-semibold text-danger"><XCircle size={14} /> This {n.toLowerCase()} expired on 20 Nov 2026. Please upload the current one.</div>
                   )}
                 </div>
               ))}
@@ -208,10 +230,10 @@ export function CustomerNewDelivery() {
             <div className="flex flex-col gap-4">
               <Text className="text-lg font-bold text-heading">Your price</Text>
               <div className="flex items-end justify-between rounded-2xl bg-shade-f0f4ff p-5">
-                <div><Text className="text-sm text-muted">Barcelona → Lyon · refrigerated van · 12 pallets</Text><Text className="mt-1 text-4xl font-extrabold text-heading">€1,420</Text></div>
+                <div><Text className="text-sm text-muted">Barcelona → Lyon · {cat} · 12 pallets</Text><Text className="mt-1 text-4xl font-extrabold text-heading">€1,420</Text></div>
                 <Text className="text-xs text-muted">Price valid until 18:00 today</Text>
               </div>
-              <Field label="Pay with"><select className={inputCls}><option>Monthly invoice (30 days) — approved for your account</option><option>Card ending 4821</option></select></Field>
+              <Field label="Pay with"><select aria-label="Pay with" className={inputCls}><option>Monthly invoice (30 days) — approved for your account</option><option>Card ending 4821</option></select></Field>
               <div className="flex gap-2"><Btn kind="outline" onClick={() => go("/portal/customer/help")}>Ask a Question</Btn><Btn onClick={() => setStep(4)}>Accept & Book</Btn></div>
             </div>
           )}
@@ -260,8 +282,9 @@ export function CustomerDeliveries() {
 export function CustomerTrack() {
   const { id } = useParams()
   const d = deliveries.find((x) => x.id === id) || deliveries[0]
-  const [done, setDone] = useState(d.status === "Delivered")
+  const done = d.status === "Delivered"
   const [stars, setStars] = useState(0)
+  const [tags, setTags] = useState<string[]>([])
   const [rated, setRated] = useState(false)
   const [msgs, setMsgs] = useState(roomMessages.filter((m) => m.role !== "team" || m.text.includes("Laura")))
   const [text, setText] = useState("")
@@ -270,23 +293,40 @@ export function CustomerTrack() {
     <PortalPage
       title={`${d.from} → ${d.to}`}
       sub={`${d.ref} · ${d.goods}`}
-      right={!done ? <Btn kind="outline" onClick={() => setDone(true)}>Preview: Delivered</Btn> : <Btn kind="outline" icon={<Download size={14} />} onClick={() => show("Invoice and proof downloaded")}>Invoice & Proof</Btn>}
+      right={done ? <Btn kind="outline" icon={<Download size={14} />} onClick={() => show("Invoice and proof downloaded")}>Invoice & Proof</Btn> : undefined}
     >
       <div className="grid grid-cols-3 gap-5">
         <div className="col-span-2 flex flex-col gap-5">
           <div className="overflow-hidden rounded-2xl bg-white preserve-2">
-            <MiniMap progress={done ? 1 : d.progress / 100} h={230} />
-            <div className="flex items-center justify-between p-5">
-              <div>
-                <Text className="text-xs font-semibold text-muted">{done ? "Delivered" : "Arriving"}</Text>
-                <Text className="text-2xl font-bold text-heading">{done ? "Today 16:02" : d.eta}</Text>
+            <LiveMap
+              height={460}
+              state={done ? "done" : d.status === "On the Road" ? (d.risk ? "delay" : "ok") : d.status === "Problem" ? "problem" : "waiting"}
+              progress={d.progress / 100}
+              from={d.from.split(",")[0]}
+              to={d.to.split(",")[0]}
+              eta={done ? "Delivered" : d.id === "d1" ? "16:05" : undefined}
+            >
+              <div className="absolute left-4 top-4 w-[300px] rounded-2xl bg-white p-5 shadow-xl">
+                <Text className="text-xs font-semibold uppercase tracking-wide text-muted">{done ? "Delivered" : d.status === "On the Road" ? "Arriving" : "Planned arrival"}</Text>
+                <Text className="text-3xl font-extrabold text-heading">{done ? "Fri 14:02" : d.id === "d1" ? "16:05" : d.eta.replace(/^(Today|Tomorrow) /, "")}</Text>
+                <Text className="mt-1 text-sm text-muted">{done ? `Signed by Jordi Puig` : d.status === "On the Road" ? (d.id === "d1" ? "238 km to go · small traffic delay" : "On the way") : "We will tell you when the van leaves"}</Text>
+                <div className="mt-3 h-1.5 overflow-hidden rounded-full bg-neutral-bg"><div className={cn("h-full rounded-full", done ? "bg-success" : "bg-brand")} style={{ width: `${done ? 100 : d.progress}%` }} /></div>
+                <div className="mt-4 flex items-center gap-3 border-t border-border pt-4">
+                  <Initials name={d.driver || "Driver"} square={false} size={44} />
+                  <div className="flex-1">
+                    <Text className="text-sm font-bold text-heading">{d.driver || "Driver being assigned"}</Text>
+                    <Text className="text-xs text-muted">★ 4.9 · {d.carrier || "—"}</Text>
+                  </div>
+                  {d.van && <span className="rounded-md bg-neutral-bg px-2 py-1 font-mono text-xs font-bold text-heading">{d.van}</span>}
+                </div>
+                {!done && d.driver && (
+                  <div className="mt-3 grid grid-cols-2 gap-2">
+                    <Btn kind="outline" icon={<Phone size={14} />} onClick={() => show(`Calling ${d.driver?.split(" ")[0]}… (your number stays private)`)}>Call</Btn>
+                    <Btn kind="soft" icon={<MessageSquare size={14} />} onClick={() => document.getElementById("room-input")?.focus()}>Message</Btn>
+                  </div>
+                )}
               </div>
-              <div className="flex items-center gap-3">
-                <Initials name={d.driver || "Driver"} square={false} size={40} />
-                <TwoLine top={d.driver || "Driver being assigned"} bottom={`${d.carrier || ""} · ${d.van || ""}`} />
-              </div>
-              <Status value={done ? "Delivered" : d.risk ? "At Risk" : "On Time"} />
-            </div>
+            </LiveMap>
           </div>
 
           {done && !rated && (
@@ -300,7 +340,7 @@ export function CustomerTrack() {
               </div>
               {stars > 0 && (
                 <div className="mt-4 flex flex-col gap-3">
-                  <div className="flex flex-wrap gap-2">{["On time", "Careful with goods", "Friendly", "Called ahead"].map((t) => <span key={t} className="rounded-full border border-border px-3 py-1 text-xs font-semibold text-body">{t}</span>)}</div>
+                  <div className="flex flex-wrap gap-2">{["On time", "Careful with goods", "Friendly", "Called ahead"].map((t) => <Button key={t} onClick={() => setTags(tags.includes(t) ? tags.filter((x) => x !== t) : [...tags, t])} className={cn("rounded-full border px-3 py-1 text-xs font-semibold", tags.includes(t) ? "border-brand bg-brand-light text-brand" : "border-border text-body")}>{t}</Button>)}</div>
                   <textarea placeholder="Add a short comment (optional)" className="h-20 w-full rounded-xl border border-border p-3 text-sm outline-none focus:border-brand" />
                   <Btn className="w-fit" onClick={() => { setRated(true); show("Thank you! Your rating was sent.") }}>Send Rating</Btn>
                 </div>
@@ -327,16 +367,16 @@ export function CustomerTrack() {
             <div className="flex items-center gap-2 border-t border-border p-3">
               <Button aria-label="Attach a file" title="Attach a file" onClick={() => setMsgs([...msgs, { who: "Laura Méndez", role: "customer", time: "now", text: "Attached: loading-dock-photo.jpg" }])} className="p-2 text-muted"><Paperclip size={17} /></Button>
               <Button aria-label="Send a voice message" title="Send a voice message" onClick={() => setMsgs([...msgs, { who: "Laura Méndez", role: "customer", time: "now", text: "Voice message (0:08) · AI text: The gate code is 4417." }])} className="p-2 text-muted"><Mic size={17} /></Button>
-              <input value={text} onChange={(e) => setText(e.target.value)} onKeyDown={(e) => { if (e.key === "Enter" && text) { setMsgs([...msgs, { who: "Laura Méndez", role: "customer", time: "now", text }]); setText("") } }} placeholder="Write a message…" className="h-10 flex-1 rounded-lg bg-surface px-3 text-sm outline-none" />
+              <input value={text} onChange={(e) => setText(e.target.value)} onKeyDown={(e) => { if (e.key === "Enter" && text) { setMsgs([...msgs, { who: "Laura Méndez", role: "customer", time: "now", text }]); setText("") } }} id="room-input" placeholder="Write a message…" className="h-10 flex-1 rounded-lg bg-surface px-3 text-sm outline-none" />
               <Btn disabled={!text.trim()} icon={<Send size={14} />} onClick={() => { if (text) { setMsgs([...msgs, { who: "Laura Méndez", role: "customer", time: "now", text }]); setText("") } }}>Send</Btn>
             </div>
           </div>
         </div>
         <div className="flex flex-col gap-5">
           <Panel title="Progress">
-            {[["Booked & paid", true], ["Documents accepted", true], ["Carrier & driver assigned", true], ["Picked up · 08:41", true], ["On the way", !done], ["Delivered", done]].map(([k, ok], i) => (
+            {[["Booked & paid", true], ["Documents accepted", true], ["Carrier & driver assigned", !!d.driver], ["Picked up", d.progress > 5], ["On the way", d.progress > 5], ["Delivered", done]].map(([k, ok]) => (
               <div key={k as string} className="flex items-center gap-3 py-2">
-                <div className={cn("flex h-6 w-6 items-center justify-center rounded-full text-[11px] font-bold", ok || done || i < 4 ? "bg-success text-white" : "bg-neutral-bg text-muted")}>{ok || done || i < 4 ? "✓" : ""}</div>
+                <div className={cn("flex h-6 w-6 items-center justify-center rounded-full text-[11px] font-bold", ok ? "bg-success text-white" : "bg-neutral-bg text-muted")}>{ok ? "✓" : ""}</div>
                 <Text className="text-sm font-semibold text-heading">{k}</Text>
               </div>
             ))}
@@ -386,6 +426,22 @@ export function CustomerHelp() {
     { me: false, text: "Changing an address can change the price, so I've passed this to our support team. Sofia will reply here in a few minutes." },
   ])
   const [t, setT] = useState("")
+  const [person, setPerson] = useState(true)
+  const answer = (q: string) => {
+    const l = q.toLowerCase()
+    if (l.includes("where")) return "EX-24081 is near Perpignan. It arrives in Lyon at 16:05 (25 min later than planned because of traffic). The temperature is fine at 4 °C."
+    if (l.includes("invoice")) return "Your last invoice is INV-2211 for €4,860, due 10 Dec. I have sent it to l.mendez@iberiapharma.es. You can also download it under Documents & Invoices."
+    if (l.includes("document") || l.includes("cosmetic")) return "For cosmetics you need: the cosmetic product safety report, a safety data sheet if the product can catch fire, and the commercial invoice."
+    if (l.includes("person") || l.includes("human") || l.includes("someone")) return ""
+    return "I am not sure about that, so I have passed it to our support team. A person will reply here shortly."
+  }
+  const ask = (q: string) => {
+    const a = answer(q)
+    const next = [...msgs, { me: true, text: q }]
+    if (a) next.push({ me: false, text: a })
+    setMsgs(next)
+    if (!a || a.startsWith("I am not sure")) setPerson(true)
+  }
   return (
     <PortalPage title="Help" sub="The AI helper answers 24/7 in your language. If it can't, a person from EXTRIA takes over in the same chat.">
       <div className="mx-auto flex h-[520px] w-full max-w-3xl flex-col overflow-hidden rounded-2xl bg-white preserve-2">
@@ -395,12 +451,12 @@ export function CustomerHelp() {
               <div className={cn("max-w-[75%] rounded-2xl px-4 py-2.5 text-sm", m.me ? "bg-brand text-white" : "border border-shade-c7d7fd bg-shade-f0f4ff text-body")}>{m.text}</div>
             </div>
           ))}
-          <div className="mx-auto rounded-full bg-neutral-bg px-3 py-1 text-xs font-semibold text-muted">Sofia from EXTRIA Support joined the chat</div>
+          {person && <div className="mx-auto rounded-full bg-neutral-bg px-3 py-1 text-xs font-semibold text-muted">Sofia from EXTRIA Support joined the chat</div>}
         </div>
-        <div className="flex flex-wrap gap-2 px-6 pb-3">{["Where is my delivery?", "Send me my last invoice", "What documents do I need for cosmetics?"].map((q) => <Button key={q} onClick={() => setMsgs([...msgs, { me: true, text: q }])} className="rounded-full border border-border px-3 py-1 text-xs font-semibold text-body hover:border-brand">{q}</Button>)}</div>
+        <div className="flex flex-wrap gap-2 px-6 pb-3">{["Where is my delivery?", "Send me my last invoice", "What documents do I need for cosmetics?", "Talk to a person"].map((q) => <Button key={q} onClick={() => ask(q)} className="rounded-full border border-border px-3 py-1 text-xs font-semibold text-body hover:border-brand">{q}</Button>)}</div>
         <div className="flex gap-2 border-t border-border p-3">
-          <input value={t} onChange={(e) => setT(e.target.value)} placeholder="Ask anything…" className="h-10 flex-1 rounded-lg bg-surface px-3 text-sm outline-none" />
-          <Btn disabled={!t.trim()} icon={<Send size={14} />} onClick={() => { if (t) { setMsgs([...msgs, { me: true, text: t }]); setT("") } }}>Send</Btn>
+          <input value={t} onChange={(e) => setT(e.target.value)} onKeyDown={(e) => { if (e.key === "Enter" && t.trim()) { ask(t.trim()); setT("") } }} placeholder="Ask anything…" className="h-10 flex-1 rounded-lg bg-surface px-3 text-sm outline-none" />
+          <Btn disabled={!t.trim()} icon={<Send size={14} />} onClick={() => { if (t.trim()) { ask(t.trim()); setT("") } }}>Send</Btn>
         </div>
       </div>
     </PortalPage>
@@ -410,6 +466,11 @@ export function CustomerHelp() {
 /* ---------------- Account ---------------- */
 export function CustomerAccount() {
   const [toast, show] = useToast()
+  const [team, setTeam] = useState([["Laura Méndez", "l.mendez@iberiapharma.es", "Everything (owner)", "Active"], ["Jordi Puig", "j.puig@iberiapharma.es", "Book and track", "Active"], ["Ana Ferrer", "a.ferrer@iberiapharma.es", "Invoices only", "Invited"]])
+  const [addresses, setAddresses] = useState(["Warehouse · Barcelona", "Lyon distribution centre", "Madrid hospital hub"])
+  const [invite, setInvite] = useState(false)
+  const [addr, setAddr] = useState("")
+  const [form, setForm] = useState({ name: "", email: "", role: "Book and track" })
   return (
     <PortalPage title="Account" sub="Your company, your team's logins and saved addresses.">
       <div className="grid grid-cols-3 gap-5">
@@ -417,16 +478,27 @@ export function CustomerAccount() {
           <KV items={[["Company", "Iberia Pharma Labs S.L."], ["Tax number", "ESB65432109"], ["Status", <span className="inline-flex items-center gap-1 font-bold text-success"><BadgeCheck size={14} /> Verified</span>], ["Address", "Carrer de la Indústria 88, Barcelona"], ["Account manager", "Albert Flores (EXTRIA)"], ["Payment", "Monthly invoice, 30 days"]]} />
         </Panel>
         <Panel title="Saved addresses">
-          {["Warehouse · Barcelona", "Lyon distribution centre", "Madrid hospital hub"].map((a) => <div key={a} className="flex items-center gap-2 py-2 text-sm text-body"><MapPin size={14} className="text-muted" />{a}</div>)}
+          {addresses.map((a) => <div key={a} className="flex items-center gap-2 py-2 text-sm text-body"><MapPin size={14} className="text-muted" />{a}</div>)}
+          <div className="mt-2 flex gap-2"><input aria-label="New address" value={addr} onChange={(e) => setAddr(e.target.value)} placeholder="Add an address…" className="h-9 flex-1 rounded-lg border border-border px-3 text-sm outline-none focus:border-brand" /><Btn kind="soft" disabled={!addr.trim()} onClick={() => { setAddresses([...addresses, addr.trim()]); setAddr(""); show("Address saved. Pick it with one tap next time.") }}>Add</Btn></div>
         </Panel>
       </div>
-      <Panel title="Team logins" right={<Btn kind="outline" icon={<Plus size={14} />} onClick={() => show("Invitation sent")}>Invite Colleague</Btn>}>
+      <Panel title="Team logins" right={<Btn kind="outline" icon={<Plus size={14} />} onClick={() => setInvite(true)}>Invite Colleague</Btn>}>
         <DataTable head={["Name", "Email", "Can do", "Status"]}>
-          {[["Laura Méndez", "l.mendez@iberiapharma.es", "Everything (owner)", "Active"], ["Jordi Puig", "j.puig@iberiapharma.es", "Book and track", "Active"], ["Ana Ferrer", "a.ferrer@iberiapharma.es", "Invoices only", "Invited"]].map(([n, e, c, s]) => (
+          {team.map(([n, e, c, s]) => (
             <Row key={e}><Td><div className="flex items-center gap-3"><Initials name={n} square={false} size={30} /><b className="text-heading">{n}</b></div></Td><Td>{e}</Td><Td>{c}</Td><Td><Status value={s} /></Td></Row>
           ))}
         </DataTable>
       </Panel>
+      {invite && (
+        <Modal title="Invite a colleague" sub="They get their own login for the website and the app." width={480} onClose={() => setInvite(false)}
+          footer={<><Btn kind="outline" onClick={() => setInvite(false)}>Cancel</Btn><Btn disabled={!form.name.trim() || !form.email.includes("@")} onClick={() => { setTeam([...team, [form.name.trim(), form.email.trim(), form.role, "Invited"]]); setInvite(false); show(`Invitation sent to ${form.email.trim()}`); setForm({ name: "", email: "", role: "Book and track" }) }}>Send Invitation</Btn></>}>
+          <div className="flex flex-col gap-3">
+            <Field label="Full name"><input className={inputCls} value={form.name} onChange={(e) => setForm({ ...form, name: e.target.value })} /></Field>
+            <Field label="Work email"><input className={inputCls} value={form.email} onChange={(e) => setForm({ ...form, email: e.target.value })} /></Field>
+            <Field label="What can they do?"><select className={inputCls} value={form.role} onChange={(e) => setForm({ ...form, role: e.target.value })}><option>Book and track</option><option>Track only</option><option>Invoices only</option><option>Everything (owner)</option></select></Field>
+          </div>
+        </Modal>
+      )}
       {toast}
     </PortalPage>
   )

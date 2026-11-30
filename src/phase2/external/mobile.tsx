@@ -59,13 +59,17 @@ export function CustomerApp() {
   const [at, setAt] = useState("home")
   const [stars, setStars] = useState(0)
   const [docOk, setDocOk] = useState(false)
-  const tab = ["home", "track", "rate"].includes(at) ? (at === "home" ? "home" : "track") : at === "new" || at === "docs" ? "new" : "help"
+  const [tags, setTags] = useState<string[]>([])
+  const [chat, setChat] = useState<string[]>([])
+  const [msg, setMsg] = useState("")
+  const [paid, setPaid] = useState(false)
+  const tab = ["home", "track", "rate"].includes(at) ? (at === "home" ? "home" : "track") : ["new", "docs", "quote"].includes(at) ? "new" : "help"
   return (
     <Gallery
       title="Customer app"
       sub="The same account as the customer website. Book a delivery, upload the documents the AI asks for, track it live, chat in the Transport Room and rate the driver."
       at={at} setAt={setAt}
-      screens={[["home", "Home"], ["new", "New delivery — describe goods"], ["docs", "AI documents check"], ["track", "Live tracking + room"], ["rate", "Rate the driver"], ["help", "Help (AI helper)"]]}
+      screens={[["home", "Home"], ["new", "New delivery — describe goods"], ["docs", "AI documents check"], ["quote", "Price and payment"], ["track", "Live tracking + room"], ["rate", "Rate the driver"], ["help", "Help (AI helper)"]]}
     >
       <Phone tab={tab} onTab={(t) => setAt(t)} tabs={[{ id: "home", label: "Home", icon: Home }, { id: "new", label: "New", icon: Plus }, { id: "track", label: "Track", icon: MapPin }, { id: "help", label: "Help", icon: LifeBuoy }]}>
         {at === "home" && (
@@ -83,7 +87,7 @@ export function CustomerApp() {
                 <div className="mt-3 h-1.5 overflow-hidden rounded-full bg-neutral-bg"><div className="h-full w-3/5 rounded-full bg-brand" /></div>
               </MCard>
             ))}
-            <MCard className="flex items-center justify-between"><div><Text className="text-sm font-bold text-heading">Invoice to pay</Text><Text className="text-xs text-muted">€4,860 · due 10 Dec</Text></div><ChevronRight size={18} className="text-muted" /></MCard>
+            <MCard onClick={() => notify("Invoice INV-2026-1184 opened")} className="flex items-center justify-between"><div><Text className="text-sm font-bold text-heading">Invoice to pay</Text><Text className="text-xs text-muted">€4,860 · due 10 Dec</Text></div><ChevronRight size={18} className="text-muted" /></MCard>
           </div>
         )}
         {at === "new" && (
@@ -113,13 +117,44 @@ export function CustomerApp() {
                   {s === "bad" && <Text className="mt-1.5 text-xs font-semibold text-danger">Expired on 20 Nov 2026. Please upload the current one.</Text>}
                 </div>
               ))}
-              <MBtn kind={docOk ? "primary" : "outline"} onClick={() => docOk && setAt("track")}>{docOk ? "See price · €1,420" : "Fix 1 document to continue"}</MBtn>
+              <MBtn kind={docOk ? "primary" : "outline"} onClick={() => docOk && setAt("quote")}>{docOk ? "See the price" : "Fix 1 document to continue"}</MBtn>
+            </div>
+          </div>
+        )}
+        {at === "quote" && (
+          <div className="flex flex-col">
+            <MHeader title="Your price" sub="Step 4 of 5" back={() => setAt("docs")} />
+            <div className="flex flex-col gap-3 p-4">
+              <MCard className="bg-sidebar!">
+                <Text className="text-xs text-white/60">Price approved by EXTRIA</Text>
+                <Text className="text-4xl font-extrabold text-white">€1,420</Text>
+                <Text className="mt-1 text-xs text-white/60">Valid until today 18:00 · VAT included</Text>
+              </MCard>
+              <MCard>
+                {[["Route", "Barcelona → Lyon"], ["Pickup", "Tue 08:00–10:00"], ["Van", "Refrigerated · 2–8 °C"], ["Arrives", "Tue around 15:40"]].map(([k, v]) => (
+                  <div key={k} className="flex justify-between py-1.5 text-sm"><span className="text-muted">{k}</span><b className="text-heading">{v}</b></div>
+                ))}
+              </MCard>
+              {paid ? (
+                <>
+                  <div className="flex items-center gap-2 rounded-xl bg-success-bg p-3 text-sm font-semibold text-success"><CheckCircle2 size={18} /> Paid. Booking confirmed — we sent an email too.</div>
+                  <MBtn onClick={() => setAt("track")}>Follow my delivery</MBtn>
+                </>
+              ) : (
+                <>
+                  <MBtn onClick={() => { setPaid(true); notify("Payment received") }}>Accept and pay €1,420</MBtn>
+                  <MBtn kind="outline" onClick={() => setAt("help")}>Ask a question first</MBtn>
+                </>
+              )}
             </div>
           </div>
         )}
         {at === "track" && (
           <div className="flex flex-col">
-            <MiniMap progress={0.6} h={230} />
+            <div className="relative">
+              <MiniMap progress={0.6} h={300} />
+              <span className="absolute left-4 top-4 rounded-full bg-sidebar px-3 py-1.5 text-xs font-bold text-white shadow">EX-24081 · live</span>
+            </div>
             <div className="-mt-5 flex flex-col gap-3 rounded-t-3xl bg-canvas p-4">
               <MCard>
                 <div className="flex items-center justify-between"><div><Text className="text-xs text-muted">Arriving</Text><Text className="text-2xl font-bold text-heading">16:05</Text></div><Pill tone="warning">+25 min traffic</Pill></div>
@@ -129,9 +164,9 @@ export function CustomerApp() {
                 <div className="mb-2 flex items-center gap-1.5"><MessageCircle size={14} className="text-brand" /><Text className="text-sm font-bold text-heading">Transport Room</Text></div>
                 <Text className="text-xs text-body"><b>Carlos (driver):</b> Pickup done, 12 pallets, temperature 4 °C.</Text>
                 <Text className="mt-1 text-[10px] italic text-muted"><Languages size={10} className="mr-1 inline" />Translated from Spanish</Text>
-                <div className="mt-3 flex gap-2"><input placeholder="Message…" className="h-9 flex-1 rounded-lg bg-surface px-3 text-xs outline-none" /><Button className="flex h-9 w-9 items-center justify-center rounded-lg bg-brand text-white"><Send size={14} /></Button></div>
+                {chat.map((c, i) => <div key={i} className="ml-auto mt-2 w-fit max-w-[85%] rounded-2xl bg-brand px-3 py-1.5 text-xs text-white">{c}</div>)}
+                <div className="mt-3 flex gap-2"><input value={msg} onChange={(e) => setMsg(e.target.value)} onKeyDown={(e) => { if (e.key === "Enter" && msg.trim()) { setChat([...chat, msg]); setMsg("") } }} placeholder="Message…" className="h-9 flex-1 rounded-lg bg-surface px-3 text-xs outline-none" /><Button aria-label="Send" disabled={!msg.trim()} onClick={() => { setChat([...chat, msg]); setMsg("") }} className="flex h-9 w-9 items-center justify-center rounded-lg bg-brand text-white disabled:opacity-50"><Send size={14} /></Button></div>
               </MCard>
-              <MBtn kind="success" onClick={() => setAt("rate")}>Preview: delivered</MBtn>
             </div>
           </div>
         )}
@@ -143,8 +178,8 @@ export function CustomerApp() {
             <Initials name="Carlos Romero" square={false} size={56} />
             <Text className="text-base font-bold text-heading">How was Carlos?</Text>
             <div className="flex gap-1.5">{[1, 2, 3, 4, 5].map((n) => <Button key={n} onClick={() => setStars(n)}><Star size={34} className={n <= stars ? "fill-warning text-warning" : "text-shade-d1d5db"} /></Button>)}</div>
-            {stars > 0 && <div className="flex flex-wrap justify-center gap-1.5">{["On time", "Careful", "Friendly", "Called ahead"].map((t) => <span key={t} className="rounded-full border border-border bg-white px-2.5 py-1 text-xs font-semibold text-body">{t}</span>)}</div>}
-            <MBtn onClick={() => setAt("home")}>{stars ? "Send rating" : "Skip"}</MBtn>
+            {stars > 0 && <div className="flex flex-wrap justify-center gap-1.5">{["On time", "Careful", "Friendly", "Called ahead"].map((t) => <Button key={t} onClick={() => setTags(tags.includes(t) ? tags.filter((x) => x !== t) : [...tags, t])} className={cn("rounded-full border px-2.5 py-1 text-xs font-semibold", tags.includes(t) ? "border-brand bg-brand-light text-brand" : "border-border bg-white text-body")}>{t}</Button>)}</div>}
+            <MBtn onClick={() => { if (stars) notify("Thank you! Your rating was sent."); setAt("home") }}>{stars ? "Send rating" : "Skip"}</MBtn>
           </div>
         )}
         {at === "help" && (
@@ -169,6 +204,9 @@ export function CustomerApp() {
 export function CarrierApp() {
   const [at, setAt] = useState("offers")
   const [declined, setDeclined] = useState<string[]>([])
+  const [asking, setAsking] = useState<string | null>(null)
+  const [problem, setProblem] = useState("Van broke down")
+  const [invoiceUp, setInvoiceUp] = useState(false)
   const [van, setVan] = useState("")
   const [drv, setDrv] = useState("")
   const tab = at === "offers" || at === "assign" ? "jobs" : at === "active" || at === "problem" ? "active" : at
@@ -188,7 +226,17 @@ export function CarrierApp() {
                 <MCard key={r as string}>
                   <div className="flex items-start justify-between"><div><Text className="text-sm font-bold text-heading">{r}</Text><Text className="mt-0.5 text-xs text-muted">{s}</Text></div><Text className="text-lg font-extrabold text-heading">{p}</Text></div>
                   <Text className="mt-2 flex items-center gap-1 text-xs font-semibold text-shade-d97706"><Clock size={12} /> {m} min left to reply</Text>
-                  <div className="mt-3 grid grid-cols-2 gap-2"><MBtn kind="outline" className="h-10" onClick={() => { setDeclined([...declined, r as string]); notify("Offer declined. The dispatcher has been told.") }}>Decline</MBtn><MBtn className="h-10" onClick={() => setAt("assign")}>Accept</MBtn></div>
+                  {asking === r ? (
+                    <div className="mt-3 flex flex-col gap-1.5">
+                      <Text className="text-xs font-semibold text-body">Why are you declining?</Text>
+                      {["No van free", "No driver free", "Route not covered", "Price too low"].map((why) => (
+                        <Button key={why} onClick={() => { setDeclined([...declined, r as string]); setAsking(null); notify(`Declined: ${why}. EXTRIA has been told.`) }} className="rounded-lg border border-border bg-white px-3 py-2 text-left text-xs font-semibold text-heading hover:border-brand">{why}</Button>
+                      ))}
+                      <Button onClick={() => setAsking(null)} className="py-1 text-xs font-semibold text-muted">Cancel</Button>
+                    </div>
+                  ) : (
+                    <div className="mt-3 grid grid-cols-2 gap-2"><MBtn kind="outline" className="h-10" onClick={() => setAsking(r as string)}>Decline</MBtn><MBtn className="h-10" onClick={() => setAt("assign")}>Accept</MBtn></div>
+                  )}
                 </MCard>
               ))}
             </div>
@@ -207,7 +255,7 @@ export function CarrierApp() {
                 <Button key={n} onClick={() => setDrv(n)} className={cn("flex items-center gap-3 rounded-xl border bg-white p-3 text-left", drv === n ? "border-brand" : "border-border")}><Initials name={n} square={false} size={32} /><div className="flex-1"><Text className="text-sm font-bold text-heading">{n}</Text><Text className="text-xs text-muted">{d}</Text></div>{drv === n && <CheckCircle2 size={18} className="text-brand" />}</Button>
               ))}
               <Text className="mt-1 text-[11px] text-muted">The driver gets an SMS with the driver app. The EXTRIA team can also add the driver.</Text>
-              <MBtn className="mt-2" onClick={() => setAt("active")}>Confirm job</MBtn>
+              <MBtn className="mt-2" onClick={() => { if (!van || !drv) { notify("Choose a van and a driver first"); return } notify(`Job confirmed. ${drv} gets the app invite by SMS.`); setAt("active") }}>Confirm job</MBtn>
             </div>
           </div>
         )}
@@ -232,11 +280,11 @@ export function CarrierApp() {
           <div className="flex flex-col">
             <MHeader title="Report a problem" sub="EX-24081" back={() => setAt("active")} />
             <div className="flex flex-col gap-2 p-4">
-              {["Van broke down", "Delay / traffic", "Accident", "Goods damaged", "Other"].map((p, i) => (
-                <div key={p} className={cn("rounded-xl border bg-white p-3 text-sm font-semibold", i === 0 ? "border-danger text-danger" : "border-border text-heading")}>{p}</div>
+              {["Van broke down", "Delay / traffic", "Accident", "Goods damaged", "Other"].map((p) => (
+                <Button key={p} onClick={() => setProblem(p)} className={cn("rounded-xl border bg-white p-3 text-left text-sm font-semibold", problem === p ? "border-danger text-danger" : "border-border text-heading")}>{p}</Button>
               ))}
               <AI>EXTRIA is alerted at once. I'm looking for a backup van nearby — a person will approve it.</AI>
-              <MBtn kind="danger" onClick={() => setAt("active")}>Send report</MBtn>
+              <MBtn kind="danger" onClick={() => { notify(`Reported: ${problem}. EXTRIA has been alerted.`); setAt("active") }}>Send report</MBtn>
             </div>
           </div>
         )}
@@ -245,8 +293,8 @@ export function CarrierApp() {
             <MHeader title="Payments" sub="Owner only" />
             <div className="flex flex-col gap-3 p-4">
               <MCard className="bg-sidebar!"><Text className="text-xs text-white/60">To be paid</Text><Text className="text-3xl font-bold text-white">€6,240</Text><Text className="text-xs text-white/60">Next payout Friday</Text></MCard>
-              {[["EX-24078", "€560", "Ready to Approve", "brand"], ["EX-23977", "€1,330", "Paid", "success"], ["EX-24081", "€1,190", "Upload invoice", "warning"]].map(([r, a, s, t]) => (
-                <MCard key={r} className="flex items-center justify-between"><div><Text className="text-sm font-bold text-heading">{r}</Text><Text className="text-xs text-muted">{a}</Text></div><Pill tone={t as "brand"}>{s}</Pill></MCard>
+              {[["EX-24078", "€560", "Being checked", "brand"], ["EX-23977", "€1,330", "Paid 28 Nov", "success"], ["EX-24081", "€1,190", invoiceUp ? "Invoice sent" : "Upload invoice", invoiceUp ? "brand" : "warning"]].map(([r, a, s, t]) => (
+                <MCard key={r} onClick={() => { if (s === "Upload invoice") { setInvoiceUp(true); notify("Invoice uploaded and linked to EX-24081") } else notify(`${r}: ${s}`) }} className="flex items-center justify-between"><div><Text className="text-sm font-bold text-heading">{r}</Text><Text className="text-xs text-muted">{a}</Text></div><Pill tone={t as "brand"}>{s}</Pill></MCard>
               ))}
               <MCard className="flex items-center justify-between"><div><Text className="text-sm font-bold text-heading">Branding bonus · Nov</Text><Text className="text-xs text-muted">18,420 km · 2 vans</Text></div><Text className="font-bold text-purple">€736.80</Text></MCard>
             </div>
@@ -275,14 +323,21 @@ export function DriverApp() {
   const [at, setAt] = useState("invite")
   const [ticks, setTicks] = useState<number[]>([])
   const [signed, setSigned] = useState(false)
-  const loggedIn = !["invite", "code", "lang", "location"].includes(at)
+  const [lang, setLang] = useState("Español")
+  const [photo, setPhoto] = useState(false)
+  const [podPhoto, setPodPhoto] = useState(false)
+  const [docsOpen, setDocsOpen] = useState(false)
+  const [issue, setIssue] = useState("Breakdown")
+  const [said, setSaid] = useState<string[]>([])
+  const [line, setLine] = useState("")
+  const loggedIn = !["invite", "code", "lang", "location", "noloc"].includes(at)
   const tab = at === "room" ? "room" : at === "trips" ? "trips" : "job"
   return (
     <Gallery
       title="Driver app"
       sub="Mobile only. The driver joins from a text message, logs in with a phone code, and is guided through pickup, the trip and proof of delivery. Only voice while driving."
       at={at} setAt={setAt}
-      screens={[["invite", "SMS invite"], ["code", "Log in with phone code"], ["lang", "Pick language"], ["location", "Allow location"], ["job", "Today's job"], ["pickup", "Pickup checklist"], ["drive", "On the road"], ["room", "Transport Room"], ["problem", "Report a problem"], ["pod", "Proof of delivery"], ["done", "Done"], ["trips", "My trips & ratings"]]}
+      screens={[["invite", "SMS invite"], ["code", "Log in with phone code"], ["lang", "Pick language"], ["location", "Allow location"], ["noloc", "Location turned off"], ["job", "Today's job"], ["pickup", "Pickup checklist"], ["drive", "On the road"], ["room", "Transport Room"], ["problem", "Report a problem"], ["pod", "Proof of delivery"], ["done", "Done"], ["trips", "My trips & ratings"]]}
     >
       <Phone dark={at === "drive"} tabs={loggedIn && at !== "drive" ? [{ id: "job", label: "Job", icon: Package }, { id: "room", label: "Room", icon: MessageCircle }, { id: "trips", label: "My trips", icon: User }] : undefined} tab={tab} onTab={setAt}>
         {at === "invite" && (
@@ -305,8 +360,8 @@ export function DriverApp() {
           <div className="flex flex-col gap-3 p-6 pt-10">
             <Text className="text-2xl font-bold text-heading">Your language</Text>
             <Text className="text-sm text-muted">Every message and instruction will be in this language.</Text>
-            {["Español", "English", "Français", "Română", "Italiano", "Deutsch"].map((l, i) => (
-              <div key={l} className={cn("flex items-center justify-between rounded-xl border bg-white px-4 py-3 text-sm font-semibold", i === 0 ? "border-brand text-brand" : "border-border text-heading")}>{l}{i === 0 && <CheckCircle2 size={18} />}</div>
+            {["Español", "English", "Français", "Română", "Italiano", "Deutsch"].map((l) => (
+              <Button key={l} onClick={() => setLang(l)} className={cn("flex items-center justify-between rounded-xl border bg-white px-4 py-3 text-left text-sm font-semibold", lang === l ? "border-brand text-brand" : "border-border text-heading")}>{l}{lang === l && <CheckCircle2 size={18} />}</Button>
             ))}
             <MBtn onClick={() => setAt("location")}>Continue</MBtn>
           </div>
@@ -317,7 +372,15 @@ export function DriverApp() {
             <Text className="text-2xl font-bold text-heading">Share your location during the trip</Text>
             <Text className="text-sm text-muted">Only while a trip is active. It lets the customer see the arrival time and helps us warn you early about delays.</Text>
             <MBtn onClick={() => setAt("job")}>Allow while on a trip</MBtn>
-            <Button className="text-sm font-semibold text-muted">Not now — the trip can't start without it</Button>
+            <Button onClick={() => setAt("noloc")} className="text-sm font-semibold text-muted">Not now — the trip can't start without it</Button>
+          </div>
+        )}
+        {at === "noloc" && (
+          <div className="flex flex-col items-center gap-4 p-6 pt-14 text-center">
+            <div className="flex h-20 w-20 items-center justify-center rounded-full bg-danger-bg text-danger"><MapPin size={36} /></div>
+            <Text className="text-2xl font-bold text-heading">You can't start the trip yet</Text>
+            <Text className="text-sm text-muted">Location is off. Iberia Express Cargo and EXTRIA have been told you are not ready. Turn it on to continue.</Text>
+            <MBtn onClick={() => setAt("job")}>Turn on location</MBtn>
           </div>
         )}
         {at === "job" && (
@@ -330,8 +393,11 @@ export function DriverApp() {
                 ))}
               </MCard>
               <MCard><Text className="text-xs text-muted">Goods</Text><Text className="text-sm font-bold text-heading">Vaccines · 12 pallets · keep 2–8 °C</Text><Text className="mt-1 text-xs text-muted">Van 7310 HJP (refrigerated)</Text></MCard>
-              <AI>Call the Lyon warehouse 30 minutes before arrival. Check the fridge shows 2–8 °C before loading.</AI>
-              <MCard className="flex items-center gap-2"><FileText size={16} className="text-brand" /><Text className="flex-1 text-sm font-semibold text-heading">4 documents for this load</Text><ChevronRight size={16} className="text-muted" /></MCard>
+              <AI>Leave by 07:35 to reach the pickup on time. Call the Lyon warehouse 30 minutes before arrival. Check the fridge shows 2–8 °C before loading.</AI>
+              <MCard onClick={() => setDocsOpen(!docsOpen)}>
+                <div className="flex items-center gap-2"><FileText size={16} className="text-brand" /><Text className="flex-1 text-sm font-semibold text-heading">4 documents for this load</Text><ChevronRight size={16} className={cn("text-muted transition-transform", docsOpen && "rotate-90")} /></div>
+                {docsOpen && <div className="mt-2 flex flex-col gap-1 border-t border-neutral-bg pt-2">{["GDP certificate", "Temperature log", "Commercial invoice", "Safety data sheet"].map((x) => <Text key={x} className="flex items-center gap-2 text-xs text-body"><CheckCircle2 size={13} className="text-success" />{x}</Text>)}</div>}
+              </MCard>
               <MBtn onClick={() => setAt("pickup")}>Start trip</MBtn>
             </div>
           </div>
@@ -345,19 +411,15 @@ export function DriverApp() {
                   <span className={cn("flex h-6 w-6 items-center justify-center rounded-md border-2", ticks.includes(i) ? "border-success bg-success text-white" : "border-shade-d1d5db")}>{ticks.includes(i) && "✓"}</span>{c}
                 </Button>
               ))}
-              <div className="flex h-28 items-center justify-center gap-2 rounded-xl border-2 border-dashed border-border bg-white text-sm font-semibold text-muted"><Camera size={18} /> Photo of the goods</div>
-              <MBtn className="mt-1" onClick={() => setAt("drive")}>{ticks.length === 4 ? "Picked up — drive" : `Tick all items (${ticks.length}/4)`}</MBtn>
+              <Button onClick={() => setPhoto(true)} className={cn("flex h-28 items-center justify-center gap-2 rounded-xl border-2 text-sm font-semibold", photo ? "border-success bg-shade-ecfdf5 text-success" : "border-dashed border-border bg-white text-muted")}>{photo ? <><CheckCircle2 size={18} /> Photo added</> : <><Camera size={18} /> Take a photo of the goods</>}</Button>
+              <MBtn className="mt-1" kind={ticks.length === 4 && photo ? "primary" : "outline"} onClick={() => ticks.length === 4 && photo ? setAt("drive") : notify("Tick every item and add a photo first")}>{ticks.length === 4 && photo ? "Picked up — drive" : `Tick all items (${ticks.length}/4) and add a photo`}</MBtn>
             </div>
           </div>
         )}
         {at === "drive" && (
           <div className="flex h-full flex-col">
             <div className="relative flex-1">
-              <svg viewBox="0 0 300 420" className="h-full w-full">
-                <rect width="300" height="420" fill="#141929" />
-                <path d="M40 400 C 80 300, 200 280, 180 180 S 220 60, 260 20" fill="none" stroke="#315BEA" strokeWidth="10" strokeLinecap="round" />
-                <circle cx="150" cy="250" r="14" fill="#fff" /><circle cx="150" cy="250" r="8" fill="#315BEA" />
-              </svg>
+              <div className="absolute inset-0"><MiniMap progress={0.6} h="100%" /></div>
               <div className="absolute inset-x-4 top-4 rounded-2xl bg-white/95 p-4">
                 <Text className="text-xs text-muted">Next</Text>
                 <Text className="text-lg font-bold text-heading">Keep right · A-9 to Perpignan</Text>
@@ -377,22 +439,23 @@ export function DriverApp() {
               <AI>Tráfico denso cerca de Perpiñán. Nueva hora de llegada 16:05.</AI>
               <div className="max-w-[80%] rounded-2xl bg-white px-3 py-2 text-xs text-body shadow-sm"><b>Laura (cliente):</b> Por favor, llama al almacén de Lyon 30 minutos antes.<Text className="mt-1 text-[10px] italic text-muted">Traducido del inglés</Text></div>
               <div className="ml-auto max-w-[80%] rounded-2xl bg-brand px-3 py-2 text-xs text-white">Recogida hecha, 12 palés, 4 °C.</div>
+              {said.map((m, i) => <div key={i} className="ml-auto max-w-[80%] rounded-2xl bg-brand px-3 py-2 text-xs text-white">{m}</div>)}
             </div>
-            <div className="flex gap-2 border-t border-border bg-white p-3"><Button className="flex h-10 w-10 items-center justify-center rounded-full bg-brand text-white"><Mic size={16} /></Button><input placeholder="Mensaje…" className="h-10 flex-1 rounded-lg bg-surface px-3 text-xs outline-none" /></div>
+            <div className="flex gap-2 border-t border-border bg-white p-3"><Button aria-label="Voice message" onClick={() => setSaid([...said, "🎤 Mensaje de voz (0:06)"])} className="flex h-10 w-10 items-center justify-center rounded-full bg-brand text-white"><Mic size={16} /></Button><input value={line} onChange={(e) => setLine(e.target.value)} onKeyDown={(e) => { if (e.key === "Enter" && line.trim()) { setSaid([...said, line]); setLine("") } }} placeholder="Mensaje…" className="h-10 flex-1 rounded-lg bg-surface px-3 text-xs outline-none" /></div>
           </div>
         )}
         {at === "problem" && (
           <div className="flex flex-col">
             <MHeader title="Report a problem" back={() => setAt("drive")} />
             <div className="grid grid-cols-2 gap-2 p-4">
-              {[["Breakdown", Truck], ["Delay", Clock], ["Accident", AlertTriangle], ["Goods damaged", Package], ["Can't find address", MapPin], ["Other", MessageCircle]].map(([l, I], i) => {
+              {[["Breakdown", Truck], ["Delay", Clock], ["Accident", AlertTriangle], ["Goods damaged", Package], ["Can't find address", MapPin], ["Other", MessageCircle]].map(([l, I]) => {
                 const Ic = I as typeof Truck
-                return <div key={l as string} className={cn("flex h-24 flex-col items-center justify-center gap-2 rounded-2xl border bg-white text-sm font-semibold", i === 0 ? "border-danger text-danger" : "border-border text-heading")}><Ic size={22} />{l as string}</div>
+                return <Button key={l as string} onClick={() => setIssue(l as string)} className={cn("flex h-24 flex-col items-center justify-center gap-2 rounded-2xl border bg-white text-sm font-semibold", issue === l ? "border-danger text-danger" : "border-border text-heading")}><Ic size={22} />{l as string}</Button>
               })}
             </div>
             <div className="flex flex-col gap-3 px-4">
               <AI>Your team and EXTRIA are alerted now. Stay safe — we may send a backup van.</AI>
-              <MBtn kind="danger" onClick={() => setAt("drive")}>Send — or hold to speak</MBtn>
+              <MBtn kind="danger" onClick={() => { notify(`Reported: ${issue}. Your team and EXTRIA are alerted.`); setAt("drive") }}>Send — or hold to speak</MBtn>
             </div>
           </div>
         )}
@@ -400,13 +463,13 @@ export function DriverApp() {
           <div className="flex flex-col">
             <MHeader title="Proof of delivery" sub="Rue de Gerland 120, Lyon" />
             <div className="flex flex-col gap-3 p-4">
-              <div className="flex h-32 items-center justify-center gap-2 rounded-2xl border-2 border-success bg-shade-ecfdf5 text-sm font-semibold text-success"><CheckCircle2 size={18} /> Photo of delivered goods</div>
+              <Button onClick={() => setPodPhoto(true)} className={cn("flex h-32 items-center justify-center gap-2 rounded-2xl border-2 text-sm font-semibold", podPhoto ? "border-success bg-shade-ecfdf5 text-success" : "border-dashed border-border bg-white text-muted")}>{podPhoto ? <><CheckCircle2 size={18} /> Photo added</> : <><Camera size={18} /> Take a photo of the delivered goods</>}</Button>
               <Button onClick={() => setSigned(true)} className={cn("flex h-32 items-center justify-center rounded-2xl border-2 bg-white", signed ? "border-success" : "border-dashed border-border")}>
                 {signed ? <span className="font-[cursive] text-3xl text-heading">J. Puig</span> : <Text className="text-sm font-semibold text-muted">Customer signs here</Text>}
               </Button>
               <div className="rounded-xl border border-border bg-white px-3 py-3 text-sm text-heading">Received by: <b>Jordi Puig</b></div>
-              {!signed && <Text className="text-center text-xs font-semibold text-danger">The signature is still missing</Text>}
-              <MBtn kind={signed ? "success" : "outline"} onClick={() => signed && setAt("done")}>Finish delivery</MBtn>
+              {(!signed || !podPhoto) && <Text className="text-center text-xs font-semibold text-danger">Still missing: {[!podPhoto && "photo", !signed && "signature"].filter(Boolean).join(" and ")}</Text>}
+              <MBtn kind={signed && podPhoto ? "success" : "outline"} onClick={() => signed && podPhoto ? setAt("done") : notify("Add the photo and the signature first")}>Finish delivery</MBtn>
             </div>
           </div>
         )}

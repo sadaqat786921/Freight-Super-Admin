@@ -137,6 +137,22 @@ export const router = createRouter([
             }),
           },
           {
+            path: "/drivers/:id",
+            lazy: async () => ({ Component: (await import("@/phase2/pages/Fleet")).DriverDetail }),
+          },
+          {
+            path: "/vans/:id",
+            lazy: async () => ({ Component: (await import("@/phase2/pages/Fleet")).VanDetail }),
+          },
+          {
+            path: "/payments/:kind/:id",
+            lazy: async () => ({ Component: (await import("@/phase2/pages/PaymentDetail")).default }),
+          },
+          {
+            path: "/calls/:id",
+            lazy: async () => ({ Component: (await import("@/phase2/pages/Calls")).CallDetail }),
+          },
+          {
             path: "/alerts",
             lazy: async () => ({
               Component: (await import("@/phase2/pages/Alerts")).default,
@@ -220,6 +236,7 @@ export const router = createRouter([
       { index: true, lazy: async () => ({ Component: (await import("@/phase2/external/carrier")).CarrierHome }) },
       { path: "jobs/:id", lazy: async () => ({ Component: (await import("@/phase2/external/carrier")).CarrierJob }) },
       { path: "fleet", lazy: async () => ({ Component: (await import("@/phase2/external/carrier")).CarrierFleet }) },
+      { path: "fleet/:kind/:id", lazy: async () => ({ Component: (await import("@/phase2/external/carrier")).CarrierFleetItem }) },
       { path: "payments", lazy: async () => ({ Component: (await import("@/phase2/external/carrier")).CarrierPayments }) },
       { path: "report", lazy: async () => ({ Component: (await import("@/phase2/external/carrier")).CarrierReport }) },
       { path: "account", lazy: async () => ({ Component: (await import("@/phase2/external/carrier")).CarrierAccount }) },

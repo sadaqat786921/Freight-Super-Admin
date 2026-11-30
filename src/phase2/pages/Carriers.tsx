@@ -117,7 +117,7 @@ export default function Carriers() {
           <Text className="text-sm text-muted">Carriers with EXTRIA branding on their vans earn a bonus for every kilometre driven. Kilometres come from GPS.</Text>
           <DataTable head={["Carrier", "Branded vans", "Kilometres", "Rate", "Bonus", "Month", "Status"]}>
             {bonuses.map((b, i) => (
-              <Row key={i}>
+              <Row key={i} onClick={() => { const k = carriers.find((x) => x.company === b.carrier); if (k) go(`/carriers/${k.id}`) }}>
                 <Td><b className="text-heading">{b.carrier}</b></Td>
                 <Td>{b.vans}</Td>
                 <Td>{b.km.toLocaleString()} km</Td>

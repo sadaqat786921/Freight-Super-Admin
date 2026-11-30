@@ -1,3 +1,5 @@
+import { Modal as P2Modal, Btn as P2Btn } from "@/phase2/ui"
+import { useAppSelector } from "@/hooks/store"
 import { useSearchParams } from "react-router"
 import { notify } from "@/components/ui/Toaster"
 import useDataState from "@/hooks/useDataState"
@@ -73,10 +75,30 @@ export default function SettingsView({ data }: {} & { data: SettingsData }) {
   const settingsForm = useSettingsForm()
   const navigate = useNavigation()
   const [searchParams] = useSearchParams()
+  const viewAs = useAppSelector((st) => st.ui.viewAs)
+  const roleAccess = ROLE_PRESETS[viewAs] || []
+  const partAccess: Record<string, string> = {
+    users: "settings-users",
+    ai: "settings-ai",
+    automations: "settings-automations",
+    integrations: "settings-integrations",
+    audit: "settings-audit",
+  }
+  const visibleSections = sections.filter(
+    (x) => viewAs === "Admin" || roleAccess.includes(partAccess[x.id] || "__admin_only"),
+  )
   const [activeSection, setActiveSection] = useState<SettingsSection>(
-    (sections.find((x) => x.id === searchParams.get("section"))?.id ||
+    (visibleSections.find((x) => x.id === searchParams.get("section"))?.id ||
+      visibleSections[0]?.id ||
       "users") as SettingsSection,
   )
+  const [userQuery, setUserQuery] = useState("")
+  const [userRole, setUserRole] = useState("All roles")
+  const [userStatus, setUserStatus] = useState("All")
+  const [auditQuery, setAuditQuery] = useState("")
+  const [auditOpen, setAuditOpen] = useState<{ ts: string; user: string; action: string; detail: string } | null>(null)
+  const [lockedUsers, setLockedUsers] = useState<string[]>([])
+  const [auditWho, setAuditWho] = useState("Everyone")
   const [exclusions, setExclusions] = useState(SettingsData5)
   const [suppressed, setSuppressed] = useState(SettingsData8)
   const [auditRows, setAuditRows] = useState(SettingsData10)
@@ -118,7 +140,7 @@ export default function SettingsView({ data }: {} & { data: SettingsData }) {
         <Text className={cn("text-shade-9ca3af!", "preserve-132")}>
           SETTINGS
         </Text>
-        {sections.map((s) => {
+        {visibleSections.map((s) => {
           const active = activeSection === s.id
           return (
             <Button
@@ -170,7 +192,7 @@ export default function SettingsView({ data }: {} & { data: SettingsData }) {
                 }
                 className={cn("bg-brand!", "text-white!", "preserve-138")}
               >
-                <LucideArrowLeft
+                <LucidePlus
                   width="12"
                   height="12"
                   color="white"
@@ -180,6 +202,25 @@ export default function SettingsView({ data }: {} & { data: SettingsData }) {
               </Button>
             </div>
 
+            {/* Filters */}
+            <div className="mb-3 flex items-center gap-2">
+              <input
+                value={userQuery}
+                onChange={(e) => setUserQuery(e.target.value)}
+                placeholder="Search name or email..."
+                aria-label="Search users"
+                className="h-9 w-64 rounded-lg border border-border bg-white px-3 text-sm outline-none focus:border-brand"
+              />
+              <select aria-label="Filter by role" value={userRole} onChange={(e) => setUserRole(e.target.value)} className="h-9 rounded-lg border border-border bg-white px-3 text-sm">
+                <option>All roles</option>
+                {SettingsData15.map((r) => <option key={r}>{r}</option>)}
+              </select>
+              <select aria-label="Filter by status" value={userStatus} onChange={(e) => setUserStatus(e.target.value)} className="h-9 rounded-lg border border-border bg-white px-3 text-sm">
+                <option>All</option>
+                <option>Active</option>
+                <option>Inactive</option>
+              </select>
+            </div>
             {/* Table */}
             <div className={cn("bg-white!", "preserve-139")}>
               <Table className={cn("preserve-140")}>
@@ -208,7 +249,14 @@ export default function SettingsView({ data }: {} & { data: SettingsData }) {
                   </tr>
                 </thead>
                 <tbody>
-                  {usersState.map((u, i) => (
+                  {usersState
+                    .filter(
+                      (u) =>
+                        `${u.name} ${u.email}`.toLowerCase().includes(userQuery.toLowerCase()) &&
+                        (userRole === "All roles" || u.role === userRole) &&
+                        (userStatus === "All" || (userStatus === "Active") === u.active),
+                    )
+                    .map((u, i) => (
                     <tr
                       key={u.id}
                       style={{
@@ -876,7 +924,28 @@ export default function SettingsView({ data }: {} & { data: SettingsData }) {
         {activeSection === "audit" && (
           <div>
             <Text style={heading}>Audit Log</Text>
-            <Card className="mt-5">
+            <Text style={subtext}>Every action by people and by the AI. Entries can never be edited or deleted.</Text>
+            <div className="mt-5 flex items-center gap-2">
+              <input
+                value={auditQuery}
+                onChange={(e) => setAuditQuery(e.target.value)}
+                placeholder="Search, e.g. payout, lead, Maria..."
+                aria-label="Search the audit log"
+                className="h-9 w-72 rounded-lg border border-border bg-white px-3 text-sm outline-none focus:border-brand"
+              />
+              <select aria-label="Filter by who" value={auditWho} onChange={(e) => setAuditWho(e.target.value)} className="h-9 rounded-lg border border-border bg-white px-3 text-sm">
+                <option>Everyone</option>
+                <option>People</option>
+                <option>AI Helper</option>
+              </select>
+              <button
+                onClick={() => notify("Audit Log exported: audit_log.xlsx")}
+                className="ml-auto h-9 rounded-lg border border-border bg-white px-4 text-sm font-semibold text-body hover:border-brand hover:text-brand"
+              >
+                Export
+              </button>
+            </div>
+            <Card className="mt-3">
               <Table className="w-full">
                 <thead>
                   <tr className={cn("preserve-10")}>
@@ -895,9 +964,23 @@ export default function SettingsView({ data }: {} & { data: SettingsData }) {
                   </tr>
                 </thead>
                 <tbody>
-                  {auditRows.map((row, i) => (
+                  {[
+                    ...auditRows,
+                    { ts: "Sep 8, 2026 12:50", user: "AI Helper", action: "Reply classified", detail: "Henrik Sørensen → Interested (96%)" },
+                    { ts: "Sep 8, 2026 09:12", user: "AI Helper", action: "Carrier ranked", detail: "EX-24083 · 3 carriers suggested" },
+                    { ts: "Sep 8, 2026 03:41", user: "James Okafor", action: "Login from a new country", detail: "Lagos, Nigeria · new device · 2 wrong codes first" },
+                    { ts: "Sep 7, 2026 18:02", user: "Sofia Marin", action: "Payout approved", detail: "EX-23977 · Iberia Express Cargo · €1,330" },
+                  ]
+                    .filter(
+                      (r) =>
+                        `${r.user} ${r.action} ${r.detail}`.toLowerCase().includes(auditQuery.toLowerCase()) &&
+                        (auditWho === "Everyone" || (auditWho === "AI Helper") === (r.user === "AI Helper")),
+                    )
+                    .map((row, i) => (
                     <tr
                       key={i}
+                      onClick={() => setAuditOpen(row)}
+                      className="cursor-pointer hover:bg-shade-f9fafb"
                       style={{
                         borderBottom:
                           i < 5
@@ -936,6 +1019,40 @@ export default function SettingsView({ data }: {} & { data: SettingsData }) {
                 </tbody>
               </Table>
             </Card>
+            <Text className="mt-2 text-xs text-muted">Click any line to see who, when, and what changed. Entries can never be edited or deleted.</Text>
+            {auditOpen && (
+              <P2Modal
+                title={auditOpen.action}
+                sub={`${auditOpen.user} · ${auditOpen.ts}`}
+                width={540}
+                onClose={() => setAuditOpen(null)}
+                footer={
+                  <>
+                    {auditOpen.user !== "AI Helper" && auditOpen.user !== "Albert Flores" && (
+                      lockedUsers.includes(auditOpen.user) ? (
+                        <P2Btn kind="outline" onClick={() => { setLockedUsers((u) => u.filter((x) => x !== auditOpen.user)); addAudit("Account unlocked", auditOpen.user); notify(`${auditOpen.user} can log in again`) }}>Unlock Account</P2Btn>
+                      ) : (
+                        <P2Btn kind="danger" onClick={() => { setLockedUsers((u) => [...u, auditOpen.user]); addAudit("Account locked", `${auditOpen.user} · after review of "${auditOpen.action}"`); notify(`${auditOpen.user} is locked out. The Admin has been told.`) }}>Lock Account</P2Btn>
+                      )
+                    )}
+                    <P2Btn onClick={() => setAuditOpen(null)}>Close</P2Btn>
+                  </>
+                }
+              >
+                <div className="flex flex-col gap-3 text-sm">
+                  <div className="grid grid-cols-2 gap-3">
+                    {[["Who", auditOpen.user + (lockedUsers.includes(auditOpen.user) ? " · locked" : "")], ["When", auditOpen.ts], ["Type of change", auditOpen.action], ["Where", auditOpen.user === "AI Helper" ? "AI helper (automatic)" : "EXTRIA web platform"]].map(([k, v]) => (
+                      <div key={k}><div className="text-xs font-semibold uppercase text-muted">{k}</div><div className="mt-0.5 font-semibold text-heading">{v}</div></div>
+                    ))}
+                  </div>
+                  <div className="grid grid-cols-2 gap-3">
+                    <div className="rounded-xl bg-danger-bg/60 p-3"><div className="text-xs font-bold text-danger">BEFORE</div><div className="mt-1 text-body">{/approved|paid/i.test(auditOpen.action) ? "Ready to approve" : /removed|deactivated|locked/i.test(auditOpen.action) ? "Active" : /login/i.test(auditOpen.action) ? "Usual country: Spain" : "—"}</div></div>
+                    <div className="rounded-xl bg-success-bg/60 p-3"><div className="text-xs font-bold text-success">AFTER</div><div className="mt-1 text-body">{auditOpen.detail}</div></div>
+                  </div>
+                  <div className="rounded-lg bg-neutral-bg px-3 py-2 text-xs text-muted">This entry is permanent. Nobody, including the Admin, can edit or delete it.</div>
+                </div>
+              </P2Modal>
+            )}
           </div>
         )}
 

@@ -1,12 +1,13 @@
 import { useState } from "react"
 import { useNavigate, useParams } from "react-router"
-import { Camera, CheckCircle2, FileText, Languages, MapPin, Mic, Paperclip, Send, Sparkles, UserPlus, XCircle } from "lucide-react"
+import { Camera, CheckCircle2, Clock, FileText, Languages, MapPin, MessageSquare, Mic, Paperclip, Phone, Send, Sparkles, Thermometer, Truck, UserPlus, XCircle } from "lucide-react"
+import { LiveMap } from "@/phase2/map"
 import Text from "@/components/ui/Text"
 import Button from "@/components/ui/Button"
 import {
   AIBox, Bar, Btn, DetailShell, Field, Initials, KV, Modal, Panel, Status, SubTitle, Timeline, TwoLine, inputCls, useToast,
 } from "@/phase2/ui"
-import { carrierSuggestions, carriers, deliveries, docRules, roomMessages } from "@/phase2/data"
+import { carrierSuggestions, carriers, deliveries, docRules, roomMessages, slug, trackState, tripStops } from "@/phase2/data"
 import cn from "@/utils/cn"
 
 const roleColor: Record<string, [string, string, string]> = {
@@ -26,7 +27,14 @@ function DeliveryDetailPage() {
   const { id } = useParams()
   const go = useNavigate()
   const [d, setD] = useState(deliveries.find((x) => x.id === id) || deliveries[0])
-  const [tab, setTab] = useState(d.status === "On the Road" || d.status === "Problem" ? "room" : d.status === "Waiting for Carrier" ? "carrier" : "overview")
+  const live = d.status === "On the Road" || d.status === "Problem" || d.status === "Delivered"
+  const [tab, setTab] = useState(d.status === "On the Road" || d.status === "Problem" ? "tracking" : d.status === "Waiting for Carrier" ? "carrier" : "overview")
+  const [pick, setPick] = useState<number | null>(null)
+  const [reason, setReason] = useState("")
+  const [offer, setOffer] = useState<{ carrier: string; idx: number } | null>(null)
+  const [docView, setDocView] = useState<string | null>(null)
+  const [log, setLog] = useState<{ when: string; who: string; text: string; color?: string }[]>([])
+  const addLog = (text: string) => setLog((l) => [{ when: "Just now", who: "Albert Flores", text, color: "var(--color-purple)" }, ...l])
   const [msgs, setMsgs] = useState(roomMessages)
   const [text, setText] = useState("")
   const [addDriver, setAddDriver] = useState(false)
@@ -37,6 +45,7 @@ function DeliveryDetailPage() {
   const carrierObj = carriers.find((c) => c.company === d.carrier)
 
   const tabs: [string, string][] = [
+    ...(live ? ([["tracking", "Live Tracking"]] as [string, string][]) : []),
     ["overview", "Overview"],
     ["documents", "Goods & Documents"],
     ["carrier", "Carrier"],
@@ -63,9 +72,10 @@ function DeliveryDetailPage() {
       actions={
         <>
           {failed.length > 0 && <Btn kind="soft" onClick={() => show("Request sent to the customer in the Transport Room")}>Ask Customer for Document</Btn>}
-          {d.status === "Waiting for Carrier" && <Btn onClick={() => setTab("carrier")}>Choose Carrier</Btn>}
+          {d.status === "Waiting for Carrier" && tab !== "carrier" && <Btn onClick={() => setTab("carrier")}>Choose Carrier</Btn>}
           {d.carrier && !d.driver && <Btn icon={<UserPlus size={14} />} onClick={() => { setStep(1); setAddDriver(true) }}>Add Driver</Btn>}
-          {(d.status === "On the Road" || d.status === "Problem") && <Btn kind="outline" onClick={() => setTab("room")}>Open Transport Room</Btn>}
+          {(d.status === "On the Road" || d.status === "Problem") && tab !== "room" && <Btn kind="outline" icon={<MessageSquare size={14} />} onClick={() => setTab("room")}>Open Transport Room</Btn>}
+          {d.status === "Problem" && <Btn kind="danger" onClick={() => go("/alerts")}>Arrange Backup Van</Btn>}
         </>
       }
       header={
@@ -97,13 +107,85 @@ function DeliveryDetailPage() {
         </div>
       }
     >
+      {tab === "tracking" && (
+        <div className="grid grid-cols-3 gap-5">
+          <div className="col-span-2 overflow-hidden rounded-2xl border border-border">
+            <LiveMap
+              height={540}
+              state={trackState(d)}
+              progress={d.progress / 100}
+              from={d.from.split(",")[0]}
+              to={d.to.split(",")[0]}
+              eta={d.status === "Problem" ? "Stopped 42 min" : d.status === "Delivered" ? "Delivered" : d.id === "d1" ? "16:05" : d.eta.replace(/^(Today|Tomorrow) /, "")}
+            >
+              <div className="absolute bottom-4 left-4 right-4 flex items-center gap-4 rounded-2xl bg-white p-4 shadow-lg">
+                <div className={cn("flex h-12 w-12 items-center justify-center rounded-xl", d.status === "Problem" ? "bg-danger-bg text-danger" : "bg-brand-light text-brand")}><Truck size={22} /></div>
+                <div className="flex-1">
+                  <Text className="text-xs font-semibold uppercase tracking-wide text-muted">{d.status === "Delivered" ? "Delivered" : d.status === "Problem" ? "Van stopped" : "Arriving"}</Text>
+                  <Text className="text-2xl font-extrabold text-heading">{d.status === "Problem" ? "42 min without moving" : d.status === "Delivered" ? "Fri 14:02" : d.id === "d1" ? "Today 16:05" : d.eta}</Text>
+                </div>
+                <div className="text-right">
+                  <Text className="text-sm font-bold text-heading">{d.id === "d1" ? "238 km to go" : `${100 - d.progress}% of the trip left`}</Text>
+                  <Text className="text-xs text-muted">Live GPS · updated 1 min ago</Text>
+                </div>
+                <Status value={d.status === "Problem" ? "Problem" : d.status === "Delivered" ? "Delivered" : d.risk ? "At Risk" : "On Time"} />
+              </div>
+            </LiveMap>
+          </div>
+          <div className="flex flex-col gap-5">
+            <Panel title="Driver" className="border border-border shadow-none!">
+              <div className="flex items-center gap-3">
+                <Initials name={d.driver || "?"} square={false} size={48} />
+                <div className="flex-1">
+                  <Button className="text-left font-bold text-heading hover:text-brand" onClick={() => d.driver && go(`/drivers/${slug(d.driver)}`)}>{d.driver || "No driver yet"}</Button>
+                  <Text className="text-xs text-muted">{d.carrier} · {d.van}</Text>
+                </div>
+              </div>
+              <div className="mt-4 grid grid-cols-2 gap-2">
+                <Btn kind="outline" icon={<Phone size={14} />} onClick={() => { addLog(`Called ${d.driver}`); show(`Calling ${d.driver}…`) }}>Call</Btn>
+                <Btn kind="outline" icon={<MessageSquare size={14} />} onClick={() => setTab("room")}>Message</Btn>
+              </div>
+              {d.category.startsWith("Pharma") || d.category.includes("chilled") ? (
+                <div className="mt-4 flex items-center gap-3 rounded-xl bg-success-bg px-3 py-2.5 text-sm text-shade-15803d">
+                  <Thermometer size={16} /> <span className="flex-1 font-semibold">Load temperature {d.status === "Problem" ? "7 °C" : "4 °C"}</span><span className="text-xs">{d.status === "Problem" ? "rising" : "in range"}</span>
+                </div>
+              ) : null}
+            </Panel>
+            <Panel title="Trip" className="border border-border shadow-none!">
+              <div className="flex flex-col">
+                {tripStops(d).map((st, i, arr) => (
+                  <div key={i} className="flex gap-3">
+                    <div className="flex flex-col items-center">
+                      <span className={cn("mt-1 h-3 w-3 rounded-full border-2", st.warn ? "border-shade-d97706 bg-shade-fef3c7" : st.done ? "border-brand bg-brand" : "border-shade-d1d5db bg-white")} />
+                      {i < arr.length - 1 && <span className={cn("w-0.5 flex-1", st.done ? "bg-brand" : "bg-border")} />}
+                    </div>
+                    <div className="flex flex-1 justify-between gap-3 pb-4">
+                      <Text className={cn("text-sm", st.done ? "font-semibold text-heading" : "text-muted")}>{st.label}</Text>
+                      <Text className="shrink-0 text-xs text-muted">{st.time}</Text>
+                    </div>
+                  </div>
+                ))}
+              </div>
+            </Panel>
+            {d.risk && (
+              <AIBox title={d.status === "Problem" ? "Problem detected" : "Delay warning"}>
+                {d.status === "Problem" ? "The van has not moved for 42 minutes and the driver is not answering. Suggested: call the driver, then send a backup van." : "Slow traffic near Perpignan. The customer was told the new time (16:05) after you approved it."}
+                <Btn kind="ghost" className="mt-2 px-0" onClick={() => go("/alerts")}>Open the alert →</Btn>
+              </AIBox>
+            )}
+          </div>
+        </div>
+      )}
+
       {tab === "overview" && (
         <div className="grid grid-cols-3 gap-5">
           <Panel title="Delivery details" className="col-span-2 border border-border shadow-none!">
             <KV items={[
               ["Customer", d.customer], ["Pickup", `${d.from} · ${d.pickup}`], ["Drop-off", `${d.to} · ${d.eta}`],
               ["Goods", d.goods], ["Weight", d.weight], ["AI goods category", <span className="rounded-full bg-brand-light px-2.5 py-0.5 text-xs font-bold text-brand">{d.category}</span>],
-              ["Carrier", d.carrier || "Not assigned"], ["Driver", d.driver || "Not added"], ["Van", d.van || "—"],
+              ["Carrier", d.carrier ? <Button className="font-semibold text-brand hover:underline" onClick={() => go(`/carriers/${carrierObj?.id}`)}>{d.carrier}</Button> : "Not assigned"],
+              ["Driver", d.driver ? <Button className="font-semibold text-brand hover:underline" onClick={() => go(`/drivers/${slug(d.driver!)}`)}>{d.driver}</Button> : "Not added"],
+              ["Van", d.van ? <Button className="font-semibold text-brand hover:underline" onClick={() => go(`/vans/${slug(d.van!)}`)}>{d.van}</Button> : "—"],
             ]} />
           </Panel>
           <div className="flex flex-col gap-5">
@@ -124,6 +206,13 @@ function DeliveryDetailPage() {
 
       {tab === "documents" && (
         <div className="flex flex-col gap-5">
+          {failed.length > 0 && (
+            <div className="flex items-center gap-3 rounded-xl border border-shade-fde68a bg-shade-fffbeb px-4 py-3 text-sm text-shade-92400e">
+              <Clock size={18} />
+              <span className="flex-1"><b>Waiting for a document.</b> This request stays here until the customer uploads it. The AI has told them exactly what is wrong.</span>
+              <Btn kind="soft" onClick={() => { addLog("Reminded the customer about the missing document"); show("Reminder sent to the customer") }}>Remind Customer</Btn>
+            </div>
+          )}
           <AIBox title="AI goods check">
             The customer described: <i>"{d.goods}"</i>. The AI classed this as <b>{d.category}</b> and asked for {needed.length} documents.
             {failed.length ? " One document did not pass, so this request cannot go to a carrier yet." : " Every document is present, readable and in date."}
@@ -135,7 +224,7 @@ function DeliveryDetailPage() {
                 <div key={x.name} className="flex items-center gap-4 rounded-xl border border-border px-4 py-3">
                   {x.status === "Failed" ? <XCircle size={20} className="text-danger" /> : <CheckCircle2 size={20} className="text-success" />}
                   <div className="flex-1"><TwoLine top={x.name} bottom={x.note || "Uploaded by the customer · checked by AI"} /></div>
-                  <Btn kind="outline" icon={<FileText size={14} />}>View</Btn>
+                  <Btn kind="outline" icon={<FileText size={14} />} onClick={() => setDocView(x.name)}>View</Btn>
                   <Status value={x.status} />
                 </div>
               ))}
@@ -162,6 +251,21 @@ function DeliveryDetailPage() {
           </div>
         ) : (
           <div className="flex flex-col gap-4">
+            {offer && (
+              <div className="flex items-center gap-4 rounded-2xl border border-shade-fde68a bg-shade-fffbeb p-5">
+                <Clock size={22} className="text-shade-d97706" />
+                <div className="flex-1">
+                  <Text className="font-bold text-heading">Offer sent to {offer.carrier}</Text>
+                  <Text className="text-sm text-muted">Waiting for their reply. The offer expires in 45 minutes. They got a push notification and an email.</Text>
+                </div>
+                <Btn kind="outline" onClick={() => {
+                  const next = carrierSuggestions[offer.idx + 1]
+                  addLog(`Offer to ${offer.carrier} expired. Counted on their report card`)
+                  if (next) { setOffer({ carrier: next.carrier, idx: offer.idx + 1 }); addLog(`Offer sent to next carrier: ${next.carrier}`); show(`Offer expired. Sent to ${next.carrier}`) } else { setOffer(null); show("No more carriers. The team has been alerted.") }
+                }}>Offer Expired: Try Next</Btn>
+                <Btn kind="success" onClick={() => { setD({ ...d, carrier: offer.carrier, status: "Assigned" }); addLog(`${offer.carrier} accepted the job`); setOffer(null); show(`${offer.carrier} accepted. Now add the driver.`) }}>Carrier Accepted</Btn>
+              </div>
+            )}
             <AIBox title="AI carrier ranking">Ranked by distance to pickup, van type, availability, report card and documents. <b>You make the final choice.</b> If you pick a different carrier, you will be asked for a short reason.</AIBox>
             {carrierSuggestions.map((s, i) => (
               <div key={s.carrier} className={cn("flex items-center gap-5 rounded-2xl border p-5", i === 0 ? "border-brand bg-shade-f8faff" : "border-border bg-white")}>
@@ -173,7 +277,7 @@ function DeliveryDetailPage() {
                 </div>
                 <div className="w-32"><Text className="text-xs text-muted">Confidence</Text><div className="mt-1 flex items-center gap-2"><Bar value={s.confidence} /><b className="text-xs">{s.confidence}%</b></div></div>
                 <div className="w-28 text-right"><Text className="font-bold text-heading">{s.price}</Text><Text className="text-xs text-muted">{s.eta}</Text></div>
-                <Btn kind={i === 0 ? "primary" : "outline"} onClick={() => { setD({ ...d, carrier: s.carrier, status: "Assigned" }); show(`Job offer sent to ${s.carrier}`) }}>Send Offer</Btn>
+                <Btn kind={i === 0 ? "primary" : "outline"} disabled={!!offer} onClick={() => { if (i === 0) { setOffer({ carrier: s.carrier, idx: i }); addLog(`Sent job offer to ${s.carrier} (AI first choice)`); show(`Job offer sent to ${s.carrier}`) } else { setReason(""); setPick(i) } }}>Send Offer</Btn>
               </div>
             ))}
           </div>
@@ -219,17 +323,9 @@ function DeliveryDetailPage() {
           </div>
           <div className="flex flex-col gap-5">
             <div className="overflow-hidden rounded-2xl border border-border">
-              <svg viewBox="0 0 300 170" className="block w-full bg-shade-f0f4ff">
-                <path d="M30 140 C 90 120, 120 60, 180 70 S 260 40, 275 25" fill="none" stroke="#C7D7FD" strokeWidth="6" strokeLinecap="round" />
-                <path d="M30 140 C 90 120, 120 60, 180 70" fill="none" stroke="#315BEA" strokeWidth="6" strokeLinecap="round" />
-                <circle cx="30" cy="140" r="7" fill="#0B1020" />
-                <circle cx="275" cy="25" r="7" fill="#2E9E5B" />
-                <circle cx="180" cy="70" r="10" fill={d.status === "Problem" ? "#D64545" : "#315BEA"} stroke="#fff" strokeWidth="3" />
-                <text x="40" y="160" fontSize="10" fill="#374151" fontWeight="600">{d.from}</text>
-                <text x="210" y="16" fontSize="10" fill="#374151" fontWeight="600">{d.to}</text>
-              </svg>
+              <Button className="block w-full" onClick={() => setTab("tracking")} title="Open live tracking"><LiveMap compact height={190} state={trackState(d)} progress={d.progress / 100} /></Button>
               <div className="flex items-center justify-between p-4">
-                <TwoLine top={d.status === "Problem" ? "Van stopped 42 min" : `Arrives ${d.eta}`} bottom={`Live GPS · ${d.van || "van"} · updated 1 min ago`} />
+                <TwoLine top={d.status === "Problem" ? "Van stopped 42 min" : `Arrives ${d.id === "d1" ? "Today 16:05" : d.eta}`} bottom={`Live GPS · ${d.van || "van"} · updated 1 min ago`} />
                 <Status value={d.status === "Problem" ? "Problem" : d.risk ? "At Risk" : "On Time"} />
               </div>
             </div>
@@ -242,7 +338,7 @@ function DeliveryDetailPage() {
               ].map(([n, r, s]) => (
                 <div key={r} className="flex items-center gap-3 border-b border-neutral-bg py-2.5 last:border-0">
                   <Initials name={n} square={false} size={30} />
-                  <div className="flex-1"><TwoLine top={n} bottom={`${r} · ${s}`} /></div>
+                  <div className="flex-1">{r === "Driver" && d.driver ? <Button className="text-left" onClick={() => go(`/drivers/${slug(d.driver!)}`)}><TwoLine top={<span className="hover:text-brand">{n}</span>} bottom={`${r} · ${s}`} /></Button> : <TwoLine top={n} bottom={`${r} · ${s}`} />}</div>
                   {r === "Driver" && !d.driver && d.carrier && <Btn kind="ghost" onClick={() => { setStep(1); setAddDriver(true) }}>+ Add</Btn>}
                 </div>
               ))}
@@ -271,6 +367,7 @@ function DeliveryDetailPage() {
 
       {tab === "history" && (
         <Timeline items={[
+          ...log,
           { when: "12:20", who: "Albert Flores", text: "Approved the AI customer update (new arrival 16:05)", color: "var(--color-purple)" },
           { when: "08:02", who: "Carlos Romero", text: "Started the trip. Live tracking on" },
           { when: "Yesterday 17:40", who: "Iberia Express Cargo", text: "Accepted the job and added driver Carlos Romero" },
@@ -284,7 +381,7 @@ function DeliveryDetailPage() {
         <Modal title="Add a driver to this delivery" sub={`${d.ref} · ${d.carrier}`} onClose={() => setAddDriver(false)}
           footer={step === 1
             ? <><Btn kind="outline" onClick={() => setAddDriver(false)}>Cancel</Btn><Btn onClick={() => setStep(2)}>Send Invite</Btn></>
-            : <Btn onClick={() => { setAddDriver(false); setD({ ...d, driver: "Miguel Torres" }); show("Driver joined the Transport Room") }}>Done</Btn>}>
+            : <Btn onClick={() => { setAddDriver(false); setD({ ...d, driver: "Miguel Torres" }); addLog("Added driver Miguel Torres to the Transport Room"); show("Driver joined the Transport Room") }}>Done</Btn>}>
           {step === 1 ? (
             <div className="flex flex-col gap-3">
               <Field label="Pick from the carrier's drivers">
@@ -304,6 +401,33 @@ function DeliveryDetailPage() {
               <Text className="text-sm text-muted">Miguel opens the link, logs in with a phone code and joins the room. If he hasn't joined 2 hours before pickup, the AI reminds him and then alerts your team.</Text>
             </div>
           )}
+        </Modal>
+      )}
+      {pick !== null && (
+        <Modal title="Why a different carrier?" sub={`The AI suggested ${carrierSuggestions[0].carrier}. Your reason helps the AI learn.`} onClose={() => setPick(null)}
+          footer={<><Btn kind="outline" onClick={() => setPick(null)}>Cancel</Btn><Btn disabled={!reason} onClick={() => {
+            const s2 = carrierSuggestions[pick]
+            setOffer({ carrier: s2.carrier, idx: pick })
+            addLog(`Chose ${s2.carrier} instead of the AI first choice. Reason: ${reason}`)
+            setPick(null)
+            show(`Job offer sent to ${s2.carrier}`)
+          }}>Send Offer</Btn></>}>
+          <div className="flex flex-col gap-2">
+            {["Customer asked for this carrier", "Better price", "Better van for these goods", "First choice is too busy", "Other"].map((r) => (
+              <Button key={r} onClick={() => setReason(r)} className={cn("rounded-xl border px-4 py-3 text-left text-sm font-semibold", reason === r ? "border-brand bg-brand-light text-brand" : "border-border text-body")}>{r}</Button>
+            ))}
+          </div>
+        </Modal>
+      )}
+      {docView && (
+        <Modal title={docView} sub={`${d.ref} · uploaded by ${d.customer}`} onClose={() => setDocView(null)}
+          footer={<Btn onClick={() => setDocView(null)}>Close</Btn>}>
+          <div className="flex h-64 flex-col items-center justify-center gap-2 rounded-xl border border-border bg-surface">
+            <FileText size={36} className="text-muted" />
+            <Text className="text-sm font-semibold text-heading">{docView}.pdf</Text>
+            <Text className="text-xs text-muted">2 pages · checked by the AI</Text>
+          </div>
+          <AIBox title="AI check">{d.docs.find((x) => x.name === docView)?.note || "Readable, complete and in date. Company name matches the booking."}</AIBox>
         </Modal>
       )}
       {toast}

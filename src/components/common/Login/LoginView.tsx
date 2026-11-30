@@ -1,3 +1,4 @@
+import { notify } from "@/components/ui/Toaster"
 import { LoginData1 } from "@/mock/Login"
 import cn from "@/utils/cn"
 import Button from "@/components/ui/Button"
@@ -26,6 +27,11 @@ export default function LoginView({
     submit,
     error,
     isLoading,
+    stage,
+    code,
+    verify,
+    restart,
+    demoCode,
   } = useLoginForm()
 
   return (
@@ -41,11 +47,11 @@ export default function LoginView({
         <Logo />
         <div>
           <Text className={cn("text-white!", "preserve-39")}>
-            AI-powered freight leads, delivered.
+            Europe's AI-powered transport network.
           </Text>
           <Text className={cn("preserve-27")}>
-            Extria finds, qualifies, and enriches freight leads automatically —
-            so your team can focus on closing.
+            Find customers and carriers, then run every delivery with an AI
+            helper. Your team always makes the final decision.
           </Text>
         </div>
         <div className="flex gap-8">
@@ -70,6 +76,45 @@ export default function LoginView({
             <Logo dark />
           </div>
 
+          {stage === "locked" ? (
+            <div className="flex flex-col gap-4">
+              <div className="flex h-14 w-14 items-center justify-center rounded-2xl bg-danger-bg text-2xl">🔒</div>
+              <Text className="text-2xl font-bold text-heading">Account locked</Text>
+              <Text className="text-sm leading-relaxed text-muted">
+                The security code was wrong 3 times, so we locked the account to keep it safe.
+                Ask your Admin to unlock it, or try again in 15 minutes. This is saved in the Audit Log.
+              </Text>
+              <Button type="button" onClick={restart} className="h-11 rounded-lg bg-brand text-sm font-bold text-white">
+                Back to log in
+              </Button>
+            </div>
+          ) : stage === "code" ? (
+            <div className="flex flex-col gap-4">
+              <Text className="text-2xl font-bold text-heading">Enter the 6-digit code</Text>
+              <Text className="text-sm leading-relaxed text-muted">
+                We sent a security code to {email || "your email"}. It works for 10 minutes.
+              </Text>
+              <input
+                autoFocus
+                inputMode="numeric"
+                aria-label="Security code"
+                value={code}
+                maxLength={6}
+                onChange={(e) => verify(e.target.value.replace(/\D/g, "").slice(0, 6))}
+                className="h-14 w-full rounded-xl border-2 border-border text-center text-2xl font-bold tracking-[0.6em] text-heading outline-none focus:border-brand"
+                placeholder="••••••"
+              />
+              {error && <Text role="alert" className="text-sm text-danger">{error}</Text>}
+              <div className="rounded-lg bg-brand-light px-3 py-2 text-xs text-brand">
+                Sample code for this working design: <b>{demoCode}</b>
+              </div>
+              <div className="flex items-center justify-between">
+                <Button type="button" onClick={restart} className="text-sm font-semibold text-muted hover:text-heading">← Use a different account</Button>
+                <Button type="button" onClick={() => { verify(""); notify("A new code was sent") }} className="text-sm font-semibold text-brand">Send a new code</Button>
+              </div>
+            </div>
+          ) : (
+          <>
           <Text className={cn("text-heading!", "preserve-30")}>
             Welcome back
           </Text>
@@ -138,6 +183,9 @@ export default function LoginView({
               </Text>
             )}
           </form>
+
+          </>
+          )}
 
           <Text className={cn("text-shade-9ca3af!", "preserve-46")}>
             Accounts are created by your administrator.

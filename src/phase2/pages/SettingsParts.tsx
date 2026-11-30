@@ -27,7 +27,10 @@ const aiJobs = [
 ]
 
 export function AISettings() {
-  const [test, setTest] = useState(false)
+  const [test, setTest] = useState<string | null>(null)
+  const [ran, setRan] = useState(false)
+  const [instr, setInstr] = useState("Answer in the customer's language. Never promise a price or a new time. If unsure, hand over to Support.")
+  const [jobs, setJobs] = useState(aiJobs)
   const [toast, show] = useToast()
   return (
     <div className="flex flex-col gap-5">
@@ -42,34 +45,44 @@ export function AISettings() {
         ))}
       </div>
       <DataTable head={["AI job", "Version", "Accuracy", "Cost each", "How much it may do", "Status", ""]}>
-        {aiJobs.map((a) => (
+        {jobs.map((a) => (
           <Row key={a.job}>
             <Td><TwoLine top={a.job} bottom={a.model} /></Td>
             <Td>{a.version}</Td>
             <Td><div className="flex w-24 items-center gap-2"><Bar value={a.accuracy} /><b className="text-xs">{a.accuracy}%</b></div></Td>
             <Td>{a.cost}</Td>
             <Td>
-              <select defaultValue={a.level} className="h-8 rounded-lg border border-border bg-white px-2 text-xs font-semibold text-body">
+              <select defaultValue={a.level} onChange={(e) => show(`${a.job}: now “${e.target.value}”. Saved in the Audit Log.`)} className="h-8 rounded-lg border border-border bg-white px-2 text-xs font-semibold text-body">
                 <option>Suggest only</option><option>Hand over if unsure</option><option>Automatic</option>
               </select>
             </Td>
             <Td><Status value={a.status} /></Td>
-            <Td>{a.status === "Draft" ? <Btn kind="soft" icon={<Play size={13} />} onClick={() => setTest(true)}>Test Draft</Btn> : <Btn kind="outline" onClick={() => show("Opened previous version v" + a.version)}>Roll Back</Btn>}</Td>
+            <Td>{a.status === "Draft" ? <Btn kind="soft" icon={<Play size={13} />} onClick={() => { setRan(false); setTest(a.job) }}>Edit & Test</Btn> : <span className="flex gap-1.5 whitespace-nowrap"><Btn kind="soft" onClick={() => { setJobs(jobs.map((j) => (j.job === a.job ? { ...j, status: "Draft", version: `${j.version.split(" ")[0]} + draft` } : j))); show(`Draft created for ${a.job}. The live version keeps running.`) }}>New Draft</Btn><Btn kind="outline" onClick={() => show(`${a.job} rolled back to the previous version. Saved in History.`)}>Roll Back</Btn></span>}</Td>
           </Row>
         ))}
       </DataTable>
       <AIBox title="Safety rules (always on)">The AI never sets prices, never picks a carrier against your rules, never closes a serious problem, never gives large refunds, never turns on an unchecked carrier, never changes a signed contract and never deletes records.</AIBox>
       {test && (
-        <Modal title="Test: Customer answers v1.6 (draft)" sub="Run against 200 saved real questions before going live" width={560} onClose={() => setTest(false)}
-          footer={<><Btn kind="outline" onClick={() => setTest(false)}>Keep Current Version</Btn><Btn kind="success" onClick={() => { setTest(false); show("v1.6 released. v1.5 kept for one-click rollback. Saved in Audit Log.") }}>Release v1.6</Btn></>}>
+        <Modal title={`Draft: ${test}`} sub="Edit the instructions, then test against 200 saved real examples before going live" width={600} onClose={() => setTest(null)}
+          footer={!ran
+            ? <><Btn kind="outline" onClick={() => setTest(null)}>Close</Btn><Btn icon={<Play size={13} />} onClick={() => setRan(true)}>Run Test</Btn></>
+            : <><Btn kind="outline" onClick={() => { setTest(null); show("Current version kept. The draft stays saved.") }}>Not Yet — Keep Current</Btn><Btn kind="success" onClick={() => { setJobs(jobs.map((j) => (j.job === test ? { ...j, status: "Live", version: "v" + (parseFloat((j.version.match(/[0-9.]+/) || ["1.0"])[0]) + 0.1).toFixed(1), accuracy: Math.min(99, j.accuracy + 3) } : j))); setTest(null); show(`${test}: new version released. The old version is kept for one-click rollback. Saved in the Audit Log.`) }}>Approve Release</Btn></>}>
           <div className="flex flex-col gap-3">
-            {[["Correct answers", 89, 92], ["Handed to a person when unsure", 96, 97], ["Cost per answer (cents)", 2.4, 2.1]].map(([k, a, b]) => (
-              <div key={k as string} className="flex items-center justify-between rounded-xl border border-border px-4 py-3">
-                <Text className="text-sm font-semibold text-heading">{k}</Text>
-                <Text className="text-sm text-muted">Now {a} → Draft <b className="text-success">{b}</b></Text>
-              </div>
-            ))}
-            <Text className="text-xs text-muted">The draft is better on every measure. Releasing keeps the old version for rollback.</Text>
+            <label className="text-xs font-semibold uppercase tracking-wide text-muted">Instructions (draft — the live version keeps running)</label>
+            <textarea value={instr} onChange={(e) => { setInstr(e.target.value); setRan(false) }} className="h-24 w-full rounded-lg border border-border p-3 text-sm outline-none focus:border-brand" />
+            {ran ? (
+              <>
+                {[["Correct answers", 89, 92], ["Handed to a person when unsure", 96, 97], ["Cost per answer (cents)", 2.4, 2.1]].map(([k, x, y]) => (
+                  <div key={k as string} className="flex items-center justify-between rounded-xl border border-border px-4 py-3">
+                    <Text className="text-sm font-semibold text-heading">{k}</Text>
+                    <Text className="text-sm text-muted">Now {x} → Draft <b className="text-success">{y}</b></Text>
+                  </div>
+                ))}
+                <Text className="text-xs text-muted">The draft is better and safe on every measure. 3 wrong answers found — all handed over to a person correctly.</Text>
+              </>
+            ) : (
+              <Text className="text-xs text-muted">Press Run Test to compare the draft with the current version.</Text>
+            )}
           </div>
         </Modal>
       )}

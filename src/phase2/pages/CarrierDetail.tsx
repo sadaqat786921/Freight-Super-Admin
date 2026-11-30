@@ -5,7 +5,7 @@ import Text from "@/components/ui/Text"
 import {
   AIBox, Bar, Btn, Check, DataTable, DetailShell, Field, Initials, KV, Modal, Panel, Row, Status, SubTitle, Td, Timeline, TwoLine, inputCls, useToast,
 } from "@/phase2/ui"
-import { carriers, deliveries, payouts } from "@/phase2/data"
+import { carriers, deliveries, payouts, slug } from "@/phase2/data"
 
 const tabs: [string, string][] = [
   ["overview", "Overview"],
@@ -153,7 +153,7 @@ function CarrierDetailPage() {
       {tab === "vans" && (
         <DataTable head={["Plate", "Type", "Capacity", "Vehicle papers", "Branding", "Now"]} isEmpty={c.vans.length === 0} empty="No vans added yet.">
           {c.vans.map((v) => (
-            <Row key={v.plate}>
+            <Row key={v.plate} onClick={() => go(`/vans/${slug(v.plate)}`)}>
               <Td className="font-bold text-heading">{v.plate}</Td>
               <Td>{v.type}</Td>
               <Td>{v.capacity}</Td>
@@ -186,7 +186,7 @@ function CarrierDetailPage() {
             <SubTitle right={<Btn kind="outline" icon={<Plus size={14} />} onClick={() => setAddDriver(true)}>Add Driver</Btn>}>Drivers</SubTitle>
             <DataTable head={["Driver", "Phone", "App language", "Licence", "Rating", "Trips", "Now"]} isEmpty={c.drivers.length === 0} empty="No drivers yet.">
               {c.drivers.map((d) => (
-                <Row key={d.name}>
+                <Row key={d.name} onClick={() => go(`/drivers/${slug(d.name)}`)}>
                   <Td><div className="flex items-center gap-3"><Initials name={d.name} square={false} size={32} /><b className="text-heading">{d.name}</b></div></Td>
                   <Td>{d.phone}</Td><Td>{d.language}</Td><Td>{d.licence}</Td>
                   <Td><span className="inline-flex items-center gap-1 font-semibold text-heading"><Star size={13} className="fill-warning text-warning" />{d.rating.toFixed(1)}</span></Td>
@@ -252,7 +252,7 @@ function CarrierDetailPage() {
       {tab === "payouts" && (
         <DataTable head={["Delivery", "Customer", "Amount", "Proof", "Invoice", "Status"]} isEmpty={myPayouts.length === 0} empty="No payouts yet.">
           {myPayouts.map((p) => (
-            <Row key={p.id} onClick={() => go("/payments")}>
+            <Row key={p.id} onClick={() => go(`/payments/payout/${p.id}`)}>
               <Td className="font-bold text-heading">{p.delivery}</Td><Td>{p.customer}</Td><Td className="font-semibold">{p.amount}</Td>
               <Td>{p.proof ? "✓" : <span className="text-danger">Missing</span>}</Td><Td>{p.invoice ? "✓" : "—"}</Td><Td><Status value={p.status} /></Td>
             </Row>

@@ -4,8 +4,8 @@ import { AlertTriangle, BadgeCheck, Camera, CheckCircle2, Clock, Plus, Star, Tru
 import Text from "@/components/ui/Text"
 import Logo from "@/components/common/Logo"
 import { AIBox, Bar, Btn, DataTable, Field, Initials, KV, Modal, Panel, Row, Status, Td, TwoLine, inputCls, useToast } from "@/phase2/ui"
-import { MiniMap, PortalLayout, PortalPage, Stepper, UploadBox } from "@/phase2/external/shell"
-import { carriers, payouts } from "@/phase2/data"
+import { CodeCheck, MiniMap, PortalLayout, PortalPage, Stepper, UploadBox } from "@/phase2/external/shell"
+import { carriers, deliveries, payouts, slug } from "@/phase2/data"
 import cn from "@/utils/cn"
 
 const me = carriers[0]
@@ -34,6 +34,8 @@ export function CarrierLayout() {
 export function CarrierSignup() {
   const go = useNavigate()
   const [step, setStep] = useState(0)
+  const [vans, setVans] = useState(["4821 KLM"])
+  const [checking, setChecking] = useState(false)
   const [up, setUp] = useState<Record<string, boolean>>({})
   const steps = ["Welcome", "Password", "Company", "Company papers", "Owner ID", "Vans", "Done"]
   const papers = ["Company registration", "Transport licence", "Goods-in-transit insurance"]
@@ -56,7 +58,7 @@ export function CarrierSignup() {
               <Field label="Email"><input className={inputCls} defaultValue="lucia@iberiaexpress.es" disabled /></Field>
               <Field label="Password"><input type="password" className={inputCls} defaultValue="secretpass" /></Field>
               <label className="flex items-center gap-2 text-sm text-body"><input type="checkbox" defaultChecked /> I accept the Carrier Terms</label>
-              <Btn className="w-fit" onClick={() => setStep(2)}>Continue</Btn>
+              <CodeCheck to="your email" onDone={() => setStep(2)} />
             </div>
           )}
           {step === 2 && (
@@ -92,17 +94,28 @@ export function CarrierSignup() {
             <div className="flex flex-col gap-4">
               <Text className="text-xl font-bold text-heading">Add your vans</Text>
               <Text className="text-sm text-muted">You need at least one van to receive jobs. You can add more later.</Text>
-              <div className="grid grid-cols-4 gap-3">
-                <Field label="Plate"><input className={inputCls} defaultValue="4821 KLM" /></Field>
-                <Field label="Type"><select className={inputCls}><option>Light Commercial</option><option>Refrigerated van</option><option>Van</option><option>Box truck</option></select></Field>
-                <Field label="Max load"><input className={inputCls} defaultValue="3.5 t" /></Field>
-                <Field label="Vehicle papers"><input className={inputCls} defaultValue="Uploaded ✓" /></Field>
-              </div>
-              <Btn kind="outline" className="w-fit" icon={<Plus size={14} />}>Add Another Van</Btn>
-              <Btn className="w-fit" onClick={() => setStep(6)}>Finish</Btn>
+              {vans.map((v, i) => (
+                <div key={i} className="grid grid-cols-4 gap-3">
+                  <Field label="Plate"><input className={inputCls} value={v} onChange={(e) => setVans(vans.map((x, j) => (j === i ? e.target.value : x)))} placeholder="e.g. 7310 HJP" /></Field>
+                  <Field label="Type"><select className={inputCls}><option>Light Commercial</option><option>Refrigerated van</option><option>Van</option><option>Box truck</option></select></Field>
+                  <Field label="Max load"><input className={inputCls} defaultValue="3.5 t" /></Field>
+                  <Field label="Vehicle papers"><UploadBox label="Papers" done={!!v} onDone={() => {}} /></Field>
+                </div>
+              ))}
+              <Btn kind="outline" className="w-fit" icon={<Plus size={14} />} onClick={() => setVans([...vans, ""])}>Add Another Van</Btn>
+              <Btn className="w-fit" disabled={!vans.some((v) => v.trim())} onClick={() => { setStep(6); setChecking(true); window.setTimeout(() => setChecking(false), 1600) }}>Finish</Btn>
             </div>
           )}
-          {step === 6 && (
+          {step === 6 && checking && (
+            <div className="flex flex-col gap-3">
+              <Text className="text-xl font-bold text-heading">Checking your papers…</Text>
+              {["Company registration", "Owner ID and selfie", "Transport licence", "Insurance"].map((n) => (
+                <div key={n} className="flex items-center gap-3 rounded-xl border border-border px-4 py-3 text-sm text-body"><span className="h-4 w-4 animate-spin rounded-full border-2 border-brand border-t-transparent" />{n}</div>
+              ))}
+              <Text className="text-xs text-muted">Until every check passes, the account stays inactive and gets no job offers.</Text>
+            </div>
+          )}
+          {step === 6 && !checking && (
             <div className="flex flex-col items-center gap-3 py-4 text-center">
               <div className="flex h-16 w-16 items-center justify-center rounded-full bg-success-bg text-success"><BadgeCheck size={32} /></div>
               <Text className="text-2xl font-bold text-heading">You're verified and active</Text>
@@ -145,7 +158,13 @@ export function CarrierHome() {
               </div>
               <div className="text-right"><Text className="text-xl font-extrabold text-heading">{o.price}</Text><Text className="flex items-center justify-end gap-1 text-xs font-semibold text-shade-d97706"><Clock size={12} /> {o.expires} min left</Text></div>
               <div className="flex gap-2">
-                <Btn kind="outline" onClick={() => { setList(list.filter((x) => x.id !== o.id)); show("Declined. The offer goes to the next carrier.") }}>Decline</Btn>
+                <select aria-label="Decline with a reason" value="" onChange={(e) => { if (!e.target.value) return; setList(list.filter((x) => x.id !== o.id)); show(`Declined: ${e.target.value}. The offer goes to the next carrier.`) }} className="h-9 rounded-lg border border-border bg-white px-3 text-sm font-bold text-body">
+                  <option value="">Decline…</option>
+                  <option>No van free</option>
+                  <option>No driver free</option>
+                  <option>Route not covered</option>
+                  <option>Price too low</option>
+                </select>
                 <Btn onClick={() => go(`/portal/carrier/jobs/${o.id}`)}>Accept</Btn>
               </div>
             </div>
@@ -256,6 +275,7 @@ export function CarrierJob() {
 
 /* ---------------- Vans, drivers & team ---------------- */
 export function CarrierFleet() {
+  const go = useNavigate()
   const [add, setAdd] = useState<"" | "van" | "driver" | "user">("")
   const [toast, show] = useToast()
   return (
@@ -268,12 +288,12 @@ export function CarrierFleet() {
       </Panel>
       <Panel title="Vans" right={<Btn kind="outline" icon={<Plus size={14} />} onClick={() => setAdd("van")}>Add Van</Btn>}>
         <DataTable head={["Plate", "Type", "Capacity", "Papers", "EXTRIA branding", "Now"]}>
-          {me.vans.map((v) => <Row key={v.plate}><Td className="font-bold text-heading">{v.plate}</Td><Td>{v.type}</Td><Td>{v.capacity}</Td><Td><Status value={v.papers} /></Td><Td>{v.branded ? <span className="rounded bg-purple-bg px-2 py-0.5 text-xs font-bold text-purple">Branded · earns bonus</span> : "—"}</Td><Td>{v.status}</Td></Row>)}
+          {me.vans.map((v) => <Row key={v.plate} onClick={() => go(`/portal/carrier/fleet/van/${slug(v.plate)}`)}><Td className="font-bold text-heading">{v.plate}</Td><Td>{v.type}</Td><Td>{v.capacity}</Td><Td><Status value={v.papers} /></Td><Td>{v.branded ? <span className="rounded bg-purple-bg px-2 py-0.5 text-xs font-bold text-purple">Branded · earns bonus</span> : "—"}</Td><Td>{v.status}</Td></Row>)}
         </DataTable>
       </Panel>
       <Panel title="Drivers" right={<Btn kind="outline" icon={<Plus size={14} />} onClick={() => setAdd("driver")}>Add Driver</Btn>}>
         <DataTable head={["Driver", "Phone", "App language", "Licence", "Customer rating", "Trips", "Now"]}>
-          {me.drivers.map((d) => <Row key={d.name}><Td><div className="flex items-center gap-3"><Initials name={d.name} square={false} size={30} /><b className="text-heading">{d.name}</b></div></Td><Td>{d.phone}</Td><Td>{d.language}</Td><Td>{d.licence}</Td><Td><span className="inline-flex items-center gap-1 font-semibold"><Star size={13} className="fill-warning text-warning" />{d.rating.toFixed(1)}</span></Td><Td>{d.trips}</Td><Td>{d.status}</Td></Row>)}
+          {me.drivers.map((d) => <Row key={d.name} onClick={() => go(`/portal/carrier/fleet/driver/${slug(d.name)}`)}><Td><div className="flex items-center gap-3"><Initials name={d.name} square={false} size={30} /><b className="text-heading">{d.name}</b></div></Td><Td>{d.phone}</Td><Td>{d.language}</Td><Td>{d.licence}</Td><Td><span className="inline-flex items-center gap-1 font-semibold"><Star size={13} className="fill-warning text-warning" />{d.rating.toFixed(1)}</span></Td><Td>{d.trips}</Td><Td>{d.status}</Td></Row>)}
         </DataTable>
       </Panel>
       {add && (
@@ -293,25 +313,54 @@ export function CarrierFleet() {
 
 /* ---------------- Payments ---------------- */
 export function CarrierPayments() {
-  const mine = payouts.filter((p) => p.carrier === me.company)
+  type P = { id: string; delivery: string; customer: string; amount: string; proof: boolean; invoice: boolean; status: string; date: string; reason?: string }
+  const [rows, setRows] = useState<P[]>([
+    ...(payouts.filter((p) => p.carrier === me.company) as P[]),
+    { id: "x", delivery: "EX-24081", customer: "Iberia Pharma Labs", amount: "€1,190", proof: false, invoice: false, status: "Pending", date: "In progress" },
+    { id: "h1", delivery: "EX-24030", customer: "Valencia Fresh Foods", amount: "€980", proof: false, invoice: true, status: "On Hold", date: "Since 28 Nov", reason: "The proof of delivery photo is missing the receiver's signature." },
+  ])
+  const [open, setOpen] = useState<P | null>(null)
+  const [reply, setReply] = useState("")
   const [toast, show] = useToast()
+  const update = (id: string, patch: Partial<P>) => setRows((all) => all.map((r) => (r.id === id ? { ...r, ...patch } : r)))
   return (
-    <PortalPage title="Payments" sub="Only the owner sees this page.">
+    <PortalPage title="Payments" sub="Only the owner sees this page. Click a line to see its details.">
       <div className="grid grid-cols-3 gap-4">
         {[["To be paid", "€6,240", "Next payout Friday"], ["Paid this month", "€14,880", "23 deliveries"], ["Branding bonus · Nov", "€736.80", "18,420 km · 2 branded vans"]].map(([k, v, s]) => (
           <div key={k} className="rounded-2xl bg-white p-5 preserve-2"><Text className="text-sm font-medium text-muted">{k}</Text><Text className="mt-2 text-3xl font-bold text-heading">{v}</Text><Text className="mt-1 text-xs font-semibold text-muted">{s}</Text></div>
         ))}
       </div>
       <DataTable head={["Delivery", "Customer", "Amount", "Proof", "Your invoice", "Status", ""]}>
-        {[...mine, { id: "x", carrier: me.company, delivery: "EX-24081", customer: "Iberia Pharma Labs", amount: "€1,190", proof: false, invoice: false, status: "Pending", date: "In progress" }].map((p) => (
-          <Row key={p.id}>
+        {rows.map((p) => (
+          <Row key={p.id} onClick={() => setOpen(p)}>
             <Td className="font-bold text-heading">{p.delivery}</Td><Td>{p.customer}</Td><Td className="font-semibold">{p.amount}</Td>
             <Td>{p.proof ? <CheckCircle2 size={16} className="text-success" /> : "—"}</Td>
-            <Td>{p.invoice ? <CheckCircle2 size={16} className="text-success" /> : <Btn kind="soft" onClick={() => show("Invoice uploaded and linked to the delivery")}>Upload</Btn>}</Td>
+            <Td>{p.invoice ? <CheckCircle2 size={16} className="text-success" /> : <span onClick={(e) => e.stopPropagation()}><Btn kind="soft" onClick={() => { update(p.id, { invoice: true, status: p.status === "Pending" ? "Pending" : "Checking" }); show("Invoice uploaded and linked to the delivery") }}>Upload</Btn></span>}</Td>
             <Td><Status value={p.status} /></Td><Td className="text-xs text-muted">{p.date}</Td>
           </Row>
         ))}
       </DataTable>
+      {open && (() => {
+        const p = rows.find((r) => r.id === open.id) || open
+        return (
+          <Modal title={`Payment for ${p.delivery}`} sub={`${p.customer} · ${p.amount}`} width={520} onClose={() => { setOpen(null); setReply("") }}
+            footer={p.status === "On Hold"
+              ? <><Btn kind="outline" onClick={() => { setOpen(null); setReply("") }}>Close</Btn><Btn disabled={!reply.trim()} onClick={() => { update(p.id, { status: "Checking", date: "Reply sent today" }); setOpen(null); setReply(""); show("Reply sent to EXTRIA Finance. They will check again.") }}>Send Reply</Btn></>
+              : <Btn kind="outline" onClick={() => setOpen(null)}>Close</Btn>}>
+            <div className="flex flex-col gap-3">
+              <KV cols={2} items={[["Status", <Status value={p.status} />], ["Date", p.date], ["Proof of delivery", p.proof ? "Received" : "Missing"], ["Your invoice", p.invoice ? "Received" : "Not uploaded yet"]]} />
+              {p.status === "On Hold" && (
+                <>
+                  <div className="rounded-xl bg-danger-bg px-4 py-3 text-sm text-danger"><b>Why it is on hold:</b> {p.reason}</div>
+                  <Field label="Your reply to Finance"><textarea value={reply} onChange={(e) => setReply(e.target.value)} placeholder="For example: the driver has added the signed delivery note." className="h-24 w-full rounded-lg border border-border p-3 text-sm outline-none focus:border-brand" /></Field>
+                </>
+              )}
+              {p.status === "Pending" && <Text className="text-sm text-muted">The delivery is still running. Upload your invoice after delivery to get paid.</Text>}
+              {p.status === "Paid" && <Text className="text-sm text-success">The money was sent by the payment provider.</Text>}
+            </div>
+          </Modal>
+        )
+      })()}
       {toast}
     </PortalPage>
   )
@@ -355,6 +404,63 @@ export function CarrierAccount() {
           ))}
         </Panel>
       </div>
+    </PortalPage>
+  )
+}
+
+/* ---------------- One van or driver (full page) ---------------- */
+export function CarrierFleetItem() {
+  const { kind, id } = useParams()
+  const go = useNavigate()
+  const [toast, show] = useToast()
+  const van = kind === "van" ? me.vans.find((v) => slug(v.plate) === id) : undefined
+  const driver = kind === "driver" ? me.drivers.find((d) => slug(d.name) === id) : undefined
+  const trips = deliveries.filter((x) => (van && x.van === van.plate) || (driver && x.driver === driver.name))
+  if (!van && !driver) return <PortalPage title="Not found"><Btn onClick={() => go("/portal/carrier/fleet")}>Back to Vans & Drivers</Btn></PortalPage>
+  return (
+    <PortalPage
+      title={van ? van.plate : driver!.name}
+      sub={van ? `${van.type} · ${van.capacity}` : `${driver!.phone} · App in ${driver!.language}`}
+      right={<Btn kind="outline" onClick={() => go("/portal/carrier/fleet")}>← Vans & Drivers</Btn>}
+    >
+      <div className="grid grid-cols-3 gap-5">
+        <Panel title="Details" className="col-span-2">
+          {van ? (
+            <KV items={[["Type", van.type], ["Capacity", van.capacity], ["Papers", <Status value={van.papers} />], ["Branding", van.branded ? "EXTRIA branded · earns €0.04 / km" : "Not branded"], ["Now", van.status]]} />
+          ) : (
+            <KV items={[["Mobile", driver!.phone], ["App language", driver!.language], ["Licence", driver!.licence], ["Customer rating", `★ ${driver!.rating.toFixed(1)}`], ["Trips", driver!.trips], ["Now", driver!.status]]} />
+          )}
+        </Panel>
+        <Panel title="Actions">
+          <div className="flex flex-col gap-2">
+            {van ? (
+              <>
+                <Btn kind="outline" onClick={() => show("Papers uploaded. The AI is reading the expiry date.")}>Upload New Papers</Btn>
+                <Btn kind="outline" onClick={() => show("Van marked as not available today")}>Mark Not Available Today</Btn>
+              </>
+            ) : (
+              <>
+                <Btn kind="outline" onClick={() => show(`App invite sent again to ${driver!.phone}`)}>Resend App Invite</Btn>
+                <Btn kind="outline" onClick={() => show(`Calling ${driver!.name}…`)}>Call Driver</Btn>
+              </>
+            )}
+          </div>
+        </Panel>
+      </div>
+      <Panel title="Trips">
+        {trips.length === 0 ? (
+          <Text className="py-4 text-sm text-muted">No trips in the sample data yet.</Text>
+        ) : (
+          <DataTable head={["Delivery", "Route", "Status"]}>
+            {trips.map((t) => (
+              <Row key={t.id} onClick={() => go("/portal/carrier")}>
+                <Td className="font-bold text-heading">{t.ref}</Td><Td>{t.from} → {t.to}</Td><Td><Status value={t.status} /></Td>
+              </Row>
+            ))}
+          </DataTable>
+        )}
+      </Panel>
+      {toast}
     </PortalPage>
   )
 }

@@ -1,21 +1,23 @@
 import { useState } from "react"
+import { useNavigate } from "react-router"
+import { invoiceStore, payoutStore } from "@/phase2/store"
+import { carriers } from "@/phase2/data"
 import { CheckCircle2, Download, XCircle, RefreshCw } from "lucide-react"
 import Text from "@/components/ui/Text"
 import Tabs from "@/components/ui/Tabs"
 import TabsList from "@/components/ui/TabsList"
 import TabsTrigger from "@/components/ui/TabsTrigger"
-import { AIBox, Btn, DataTable, KV, Modal, Page, PageHead, Panel, Row, Stat, Status, Td, TwoLine, useToast } from "@/phase2/ui"
-import { bonuses as bonusSeed, invoices, payouts as seed } from "@/phase2/data"
-
-type Payout = (typeof seed)[number]
+import { AIBox, Btn, DataTable, Page, PageHead, Panel, Row, Stat, Status, Td, TwoLine, useToast } from "@/phase2/ui"
+import { bonuses as bonusSeed } from "@/phase2/data"
 
 export default function Payments() {
   const [tab, setTab] = useState("payouts")
-  const [list, setList] = useState(seed)
+  const go = useNavigate()
+  const list = payoutStore.use()
+  const invoices = invoiceStore.use()
   const [bonuses, setBonuses] = useState(bonusSeed)
-  const [open, setOpen] = useState<Payout | null>(null)
   const [toast, show] = useToast()
-  const set = (id: string, status: string, reason?: string) => setList(list.map((p) => (p.id === id ? { ...p, status, reason } : p)))
+  const set = (id: string, status: string, reason?: string) => payoutStore.set((all) => all.map((p) => (p.id === id ? { ...p, status, reason } : p)))
   const ready = list.filter((p) => p.status === "Ready to Approve")
   const hold = list.filter((p) => p.status === "On Hold" || p.status === "Failed")
   return (
@@ -40,14 +42,14 @@ export default function Payments() {
       {tab === "payouts" && (
         <DataTable head={["Carrier", "Delivery", "Amount", "Proof of delivery", "Carrier invoice", "Status", ""]}>
           {list.map((p) => (
-            <Row key={p.id} onClick={() => setOpen(p)}>
+            <Row key={p.id} onClick={() => go(`/payments/payout/${p.id}`)}>
               <Td><TwoLine top={p.carrier} bottom={p.date} /></Td>
               <Td><TwoLine top={p.delivery} bottom={p.customer} /></Td>
               <Td className="font-bold text-heading">{p.amount}</Td>
               <Td>{p.proof ? <span className="inline-flex items-center gap-1 text-success"><CheckCircle2 size={15} /> Complete</span> : <span className="inline-flex items-center gap-1 text-danger"><XCircle size={15} /> Missing</span>}</Td>
               <Td>{p.invoice ? <span className="inline-flex items-center gap-1 text-success"><CheckCircle2 size={15} /> Received</span> : "—"}</Td>
               <Td><Status value={p.status} /></Td>
-              <Td>{p.status === "Ready to Approve" && <Btn onClick={() => setOpen(p)}>Review</Btn>}</Td>
+              <Td>{p.status === "Ready to Approve" && <Btn onClick={() => go(`/payments/payout/${p.id}`)}>Review</Btn>}</Td>
             </Row>
           ))}
         </DataTable>
@@ -56,14 +58,14 @@ export default function Payments() {
       {tab === "invoices" && (
         <DataTable head={["Invoice", "Customer / Carrier", "Type", "Amount", "Due", "Status", ""]}>
           {invoices.map((i) => (
-            <Row key={i.id}>
+            <Row key={i.id} onClick={() => go(`/payments/invoice/${i.id}`)}>
               <Td className="font-bold text-heading">{i.no}</Td>
               <Td>{i.party}</Td>
               <Td>{i.kind}</Td>
               <Td className="font-semibold">{i.amount}</Td>
               <Td>{i.due}</Td>
               <Td><Status value={i.status} /></Td>
-              <Td>{i.status === "Overdue" && <Btn kind="soft" onClick={() => show("Reminder sent to " + i.party)}>Send Reminder</Btn>}</Td>
+              <Td>{i.status === "Overdue" && <span onClick={(e) => e.stopPropagation()}><Btn kind="soft" onClick={() => { invoiceStore.set((all) => all.map((x) => (x.id === i.id ? { ...x, reminders: x.reminders + 1 } : x))); show("Reminder sent to " + i.party) }}>Send Reminder</Btn></span>}</Td>
             </Row>
           ))}
         </DataTable>
@@ -74,7 +76,7 @@ export default function Payments() {
           <AIBox title="How bonuses work">Carriers with EXTRIA branding on their vans earn €0.04 for every kilometre driven. Kilometres come from GPS, so nothing is typed by hand. Each carrier gets a monthly statement.</AIBox>
           <DataTable head={["Carrier", "Branded vans", "GPS kilometres", "Rate", "Bonus", "Month", "Status", ""]}>
             {bonuses.map((b, i) => (
-              <Row key={i}>
+              <Row key={i} onClick={() => { const c = carriers.find((x) => x.company === b.carrier); if (c) go(`/carriers/${c.id}`) }}>
                 <Td className="font-bold text-heading">{b.carrier}</Td>
                 <Td>{b.vans}</Td>
                 <Td>{b.km.toLocaleString()} km</Td>
@@ -82,7 +84,7 @@ export default function Payments() {
                 <Td className="font-bold text-heading">{b.bonus}</Td>
                 <Td>{b.month}</Td>
                 <Td><Status value={b.status} /></Td>
-                <Td>{b.status === "Ready to Approve" && <Btn onClick={() => { setBonuses(bonuses.map((x, j) => (j === i ? { ...x, status: "Approved" } : x))); show("Bonus approved. Statement sent to " + b.carrier) }}>Approve</Btn>}</Td>
+                <Td>{b.status === "Ready to Approve" && <span onClick={(e) => e.stopPropagation()}><Btn onClick={() => { setBonuses(bonuses.map((x, j) => (j === i ? { ...x, status: "Approved" } : x))); show("Bonus approved. Statement sent to " + b.carrier) }}>Approve</Btn></span>}</Td>
               </Row>
             ))}
           </DataTable>
@@ -96,7 +98,7 @@ export default function Payments() {
             <Panel key={p.id}>
               <div className="flex items-center gap-4">
                 <div className="flex-1">
-                  <div className="flex items-center gap-2"><Text className="font-bold text-heading">{p.carrier} · {p.amount}</Text><Status value={p.status} /></div>
+                  <div className="flex items-center gap-2"><button className="font-bold text-heading hover:text-brand" onClick={() => go(`/payments/payout/${p.id}`)}>{p.carrier} · {p.amount}</button><Status value={p.status} /></div>
                   <Text className="mt-1 text-sm text-muted">{p.delivery} · {p.customer}</Text>
                   <Text className="mt-2 text-sm font-semibold text-danger">{p.reason}</Text>
                 </div>
@@ -136,27 +138,6 @@ export default function Payments() {
         </div>
       )}
 
-      {open && (
-        <Modal title={`Payout · ${open.carrier}`} sub={`${open.delivery} · ${open.customer}`} onClose={() => setOpen(null)}
-          footer={open.status === "Ready to Approve" ? (
-            <>
-              <Btn kind="danger" onClick={() => { set(open.id, "On Hold", "Put on hold by Finance — reason sent to the carrier"); setOpen(null); show("Payout put on hold. The carrier sees the reason.") }}>Put On Hold</Btn>
-              <Btn kind="success" onClick={() => { set(open.id, "Paid"); setOpen(null); show("Approved. The payment provider is sending the money.") }}>Approve {open.amount}</Btn>
-            </>
-          ) : <Btn onClick={() => setOpen(null)}>Close</Btn>}>
-          <div className="flex flex-col gap-4">
-            <KV cols={2} items={[["Amount", open.amount], ["Status", <Status value={open.status} />], ["Delivery", open.delivery], ["When", open.date]]} />
-            <div className="flex flex-col gap-2">
-              {[["Proof of delivery (photo + signature)", open.proof], ["Carrier invoice received", open.invoice], ["Amount matches the agreed price", true]].map(([k, ok]) => (
-                <div key={k as string} className="flex items-center gap-3 rounded-xl border border-border px-4 py-3">
-                  {ok ? <CheckCircle2 size={18} className="text-success" /> : <XCircle size={18} className="text-danger" />}
-                  <Text className="text-sm font-semibold text-heading">{k}</Text>
-                </div>
-              ))}
-            </div>
-          </div>
-        </Modal>
-      )}
       {toast}
     </Page>
   )

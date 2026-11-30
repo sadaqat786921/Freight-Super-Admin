@@ -5,6 +5,8 @@ import Logo from "@/components/common/Logo"
 import Text from "@/components/ui/Text"
 import Button from "@/components/ui/Button"
 import cn from "@/utils/cn"
+import { LiveMap } from "@/phase2/map"
+import { useState as useLocalState } from "react"
 import { notify } from "@/components/ui/Toaster"
 
 /* ---------- Web portal layout (customer / carrier) ---------- */
@@ -195,16 +197,45 @@ export function MBtn({ children, onClick, kind = "primary", className }: { child
   )
 }
 
-export function MiniMap({ problem = false, progress = 0.6, h = 180 }: { problem?: boolean; progress?: number; h?: number }) {
-  const x = 30 + progress * 240
-  const y = 140 - progress * 115
+export function MiniMap({ problem = false, progress = 0.6, h = 180 }: { problem?: boolean; progress?: number; h?: number | string }) {
+  return <LiveMap compact height={h} state={problem ? "problem" : progress >= 1 ? "done" : "ok"} progress={progress} />
+}
+
+/* ---------- One-time security code (sign-up) ---------- */
+export function CodeCheck({ to, onDone }: { to: string; onDone: () => void }) {
+  const [sent, setSent] = useLocalState(false)
+  const [code, setCode] = useLocalState("")
+  const [err, setErr] = useLocalState("")
+  if (!sent) {
+    return (
+      <Button onClick={() => setSent(true)} className="h-9 w-fit rounded-lg bg-brand px-4 text-sm font-bold text-white hover:bg-brand-hover">
+        Continue
+      </Button>
+    )
+  }
   return (
-    <svg viewBox="0 0 300 170" style={{ height: h }} className="block w-full bg-shade-f0f4ff">
-      <path d="M0 40 H300 M0 95 H300 M0 150 H300 M60 0 V170 M150 0 V170 M240 0 V170" stroke="#E4E8F4" strokeWidth="1" />
-      <path d="M30 140 C 90 120, 120 60, 180 70 S 260 40, 275 25" fill="none" stroke="#C7D7FD" strokeWidth="6" strokeLinecap="round" />
-      <circle cx="30" cy="140" r="7" fill="#0B1020" />
-      <circle cx="275" cy="25" r="7" fill="#2E9E5B" />
-      <circle cx={x} cy={y} r="10" fill={problem ? "#D64545" : "#315BEA"} stroke="#fff" strokeWidth="3" />
-    </svg>
+    <div className="flex flex-col gap-2 rounded-xl border border-border bg-surface p-4">
+      <Text className="text-sm font-bold text-heading">Enter the 6-digit code we sent to {to}</Text>
+      <div className="flex items-center gap-2">
+        <input
+          autoFocus
+          aria-label="Security code"
+          inputMode="numeric"
+          maxLength={6}
+          value={code}
+          onChange={(e) => { setCode(e.target.value.replace(/\D/g, "").slice(0, 6)); setErr("") }}
+          className="h-11 w-44 rounded-lg border-2 border-border bg-white text-center text-lg font-bold tracking-[0.4em] outline-none focus:border-brand"
+        />
+        <Button
+          onClick={() => (code === "482193" ? onDone() : setErr("That code is not right. Please try again."))}
+          disabled={code.length < 6}
+          className="h-11 rounded-lg bg-brand px-4 text-sm font-bold text-white disabled:opacity-50"
+        >
+          Verify
+        </Button>
+      </div>
+      {err && <Text className="text-xs font-semibold text-danger">{err}</Text>}
+      <Text className="text-xs text-muted">Sample code for this working design: <b>482193</b></Text>
+    </div>
   )
 }

@@ -217,7 +217,7 @@ function CustomerDetailPage() {
       {tab === "invoices" && (
         <DataTable head={["Invoice", "Amount", "Due date", "Status"]} isEmpty={myInvoices.length === 0} empty="No invoices yet.">
           {myInvoices.map((i) => (
-            <Row key={i.id}>
+            <Row key={i.id} onClick={() => go(`/payments/invoice/${i.id}`)}>
               <Td className="font-bold text-heading">{i.no}</Td>
               <Td className="font-semibold">{i.amount}</Td>
               <Td>{i.due}</Td>
@@ -235,7 +235,7 @@ function CustomerDetailPage() {
           </div>
           <DataTable head={["Name", "Email", "Role in their company", "Status", "Last login"]} isEmpty={c.users.length === 0} empty="No users yet — the customer has not signed up.">
             {c.users.map((u) => (
-              <Row key={u.email}>
+              <Row key={u.email} onClick={() => show(`${u.name} · ${u.role} · last login ${u.last}`)}>
                 <Td><div className="flex items-center gap-3"><Initials name={u.name} square={false} size={32} /><b className="text-heading">{u.name}</b></div></Td>
                 <Td>{u.email}</Td>
                 <Td>{u.role}</Td>

@@ -138,7 +138,7 @@ export default function PipelineView({ data }: {} & { data: PipelineData }) {
       ...sel,
       stage: "Won",
       lastActivity: "Won today",
-      nextAction: "—",
+      nextAction: "Invite to the Customer Portal",
       activity: [
         ...sel.activity,
         {
@@ -161,7 +161,7 @@ export default function PipelineView({ data }: {} & { data: PipelineData }) {
       lostReason: reason,
       lostNotes: notes,
       lastActivity: `Lost — ${reason}`,
-      nextAction: "—",
+      nextAction: "None · reason saved, check again in 6 months",
       activity: [
         ...sel.activity,
         {

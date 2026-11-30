@@ -21,10 +21,11 @@ export default function DashboardLayout() {
   const location = useLocation()
   const navigate = useNavigate()
   const dispatch = useAppDispatch()
-  const currentPage = location.pathname
-    .replace("/provider/", "/")
-    .split("/")[1] as Page
+  const rawPage = location.pathname.replace("/provider/", "/").split("/")[1]
+  const currentPage = (rawPage === "drivers" || rawPage === "vans" ? "carriers" : rawPage) as Page
   const onNavigate = (page: Page) => navigate(routes[page])
+  const viewAsEarly = useAppSelector((state) => state.ui.viewAs)
+  const canSeeEarly = (id: string) => viewAsEarly === "Admin" || (ROLE_PRESETS[viewAsEarly] || []).includes(id)
   const pageTitle =
     currentPage === "automation"
       ? "Automation"
@@ -34,7 +35,7 @@ export default function DashboardLayout() {
       ? { label: "Live", variant: "brand" as const }
       : undefined
   const topAction =
-    currentPage === "dashboard" ? (
+    currentPage === "dashboard" && canSeeEarly("find-leads") ? (
       <Button
         onClick={() => onNavigate("find-leads")}
         className={cn(

@@ -42,6 +42,11 @@ const statusMap: Record<string, Variant> = {
   Draft: "warning",
   "New Request": "purple",
   Escalated: "purple",
+  Checking: "brand",
+  "Reply sent": "brand",
+  Investigating: "warning",
+  Blocked: "danger",
+  "Off today": "neutral",
   "Branding Partner": "purple",
   "On Hold": "danger",
   Failed: "danger",
@@ -233,7 +238,7 @@ export function Btn({
       onClick={onClick}
       disabled={disabled}
       className={cn(
-        "inline-flex h-9 items-center gap-1.5 rounded-lg px-4 text-sm font-bold transition-colors disabled:cursor-not-allowed disabled:opacity-50",
+        "inline-flex h-9 shrink-0 items-center gap-1.5 whitespace-nowrap rounded-lg px-4 text-sm font-bold transition-colors disabled:cursor-not-allowed disabled:opacity-50",
         k,
         className,
       )}

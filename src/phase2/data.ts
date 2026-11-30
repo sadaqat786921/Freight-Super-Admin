@@ -221,7 +221,7 @@ export interface Delivery {
 export const deliveries: Delivery[] = [
   {
     id: "d1", ref: "EX-24081", customerId: "c1", customer: "Iberia Pharma Labs", from: "Barcelona, ES", to: "Lyon, FR",
-    pickup: "Today 08:00", eta: "Today 15:40", goods: "Vaccines in insulated boxes, 12 pallets", category: "Pharma (2–8 °C)",
+    pickup: "Today 08:00", eta: "Today 16:05", goods: "Vaccines in insulated boxes, 12 pallets", category: "Pharma (2–8 °C)",
     weight: "1,850 kg", status: "On the Road", carrier: "Iberia Express Cargo", driver: "Carlos Romero", van: "7310 HJP",
     price: "€1,420", progress: 62, risk: "At Risk",
     docs: [
@@ -279,6 +279,30 @@ export const deliveries: Delivery[] = [
     pickup: "Today 13:00", eta: "Today 20:30", goods: "Monitors, 4 pallets", category: "Electronics", weight: "700 kg",
     status: "Assigned", carrier: "Iberia Express Cargo", price: "€880", progress: 5,
     docs: [{ name: "Commercial invoice", status: "Passed" }, { name: "Packing list", status: "Passed" }],
+  },
+  {
+    id: "d9", ref: "EX-24011", customerId: "c7", customer: "Andalucía Olive Co.", from: "Seville, ES", to: "Lyon, FR",
+    pickup: "Wed 26 Nov 06:00", eta: "Thu 27 Nov 11:20", goods: "Olive oil tins, 9 pallets", category: "Food (dry)", weight: "5,800 kg",
+    status: "Delivered", carrier: "Lyon Rapide Transport", driver: "Luc Martin", van: "GH-412-PL", price: "€2,150", progress: 100,
+    docs: [{ name: "Health certificate", status: "Passed" }, { name: "Commercial invoice", status: "Passed" }],
+  },
+  {
+    id: "d10", ref: "EX-23990", customerId: "c3", customer: "Valencia Fresh Foods", from: "Valencia, ES", to: "Milan, IT",
+    pickup: "Tue 25 Nov 05:30", eta: "Wed 26 Nov 09:40", goods: "Oranges, 11 pallets", category: "Food (chilled)", weight: "8,100 kg",
+    status: "Delivered", carrier: "TransEuropa Logistics", driver: "Pau Serra", van: "8844 LKD", price: "€2,690", progress: 100,
+    docs: [{ name: "Health certificate", status: "Passed" }, { name: "Phytosanitary certificate (fruit & veg)", status: "Passed" }, { name: "CMR waybill", status: "Passed" }],
+  },
+  {
+    id: "d11", ref: "EX-23977", customerId: "c6", customer: "Barcelona Tech Distribution", from: "Barcelona, ES", to: "Toulouse, FR",
+    pickup: "Mon 24 Nov 09:00", eta: "Mon 24 Nov 15:05", goods: "Tablets, 5 pallets", category: "Electronics · Lithium batteries", weight: "900 kg",
+    status: "Delivered", carrier: "Iberia Express Cargo", driver: "Carlos Romero", van: "4821 KLM", price: "€1,520", progress: 100,
+    docs: [{ name: "Lithium battery declaration (UN3481)", status: "Passed" }, { name: "Commercial invoice", status: "Passed" }, { name: "Packing list", status: "Passed" }],
+  },
+  {
+    id: "d12", ref: "EX-23950", customerId: "c3", customer: "Valencia Fresh Foods", from: "Valencia, ES", to: "Zaragoza, ES",
+    pickup: "Fri 21 Nov 07:00", eta: "Fri 21 Nov 11:30", goods: "Lettuce, 6 pallets", category: "Food (chilled)", weight: "2,400 kg",
+    status: "Delivered", carrier: "Pyrenees Freight", driver: "Diego Lara", van: "3321 BCX", price: "€1,320", progress: 100,
+    docs: [{ name: "Health certificate", status: "Passed" }, { name: "Phytosanitary certificate (fruit & veg)", status: "Passed" }, { name: "CMR waybill", status: "Passed" }],
   },
 ]
 
@@ -370,4 +394,65 @@ export const docRules: Record<string, string[]> = {
   "Food (dry)": ["Health certificate", "Commercial invoice"],
   "Electronics · Lithium batteries": ["Lithium battery declaration (UN3481)", "Commercial invoice", "Packing list"],
   "Dangerous goods": ["ADR declaration", "Safety data sheet", "Driver ADR licence"],
+}
+
+/* ---------- Helpers for drivers, vans and live tracking ---------- */
+export const slug = (s: string) =>
+  s.normalize("NFD").replace(/[̀-ͯ]/g, "").toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/(^-|-$)/g, "")
+
+export function findDriver(id: string) {
+  for (const c of carriers) {
+    const d = c.drivers.find((x) => slug(x.name) === id)
+    if (d) return { driver: d, carrier: c }
+  }
+  return null
+}
+
+export function findVan(id: string) {
+  for (const c of carriers) {
+    const v = c.vans.find((x) => slug(x.plate) === id)
+    if (v) return { van: v, carrier: c }
+  }
+  return null
+}
+
+export const allDrivers = carriers.flatMap((c) => c.drivers.map((d) => ({ ...d, carrier: c.company, carrierId: c.id })))
+
+export function trackState(d: Delivery): "ok" | "delay" | "problem" | "done" | "waiting" {
+  if (d.status === "Delivered") return "done"
+  if (d.status === "Problem") return "problem"
+  if (d.status !== "On the Road") return "waiting"
+  return d.risk ? "delay" : "ok"
+}
+
+/** Simple trip timeline per delivery for the tracking screens. */
+export function tripStops(d: Delivery) {
+  const from = d.from.split(",")[0]
+  const to = d.to.split(",")[0]
+  if (d.id === "d1")
+    return [
+      { time: "08:00", label: `Arrived at pickup · ${from}`, done: true },
+      { time: "08:41", label: "Goods collected · 12 pallets · 4 °C", done: true },
+      { time: "10:12", label: "Passed Girona", done: true },
+      { time: "12:18", label: "Slow traffic near Perpignan (+25 min)", done: true, warn: true },
+      { time: "13:40", label: "Next: Montpellier", done: false },
+      { time: "16:05", label: `Arrival at ${to}`, done: false },
+    ]
+  if (d.status === "Problem")
+    return [
+      { time: "05:00", label: `Goods collected · ${from}`, done: true },
+      { time: "07:58", label: "Van stopped near Narbonne", done: true, warn: true },
+      { time: "now", label: "Driver not answering · team alerted", done: false, warn: true },
+      { time: d.eta.replace(/^Today /, ""), label: `Planned arrival at ${to}`, done: false },
+    ]
+  if (d.status === "Delivered")
+    return [
+      { time: "08:00", label: `Goods collected · ${from}`, done: true },
+      { time: "14:02", label: `Delivered at ${to} · signed by Jordi Puig`, done: true },
+    ]
+  return [
+    { time: d.pickup.replace(/^Today /, ""), label: `Goods collected · ${from}`, done: d.progress > 5 },
+    { time: "", label: "On the way", done: d.progress > 30 },
+    { time: d.eta.replace(/^(Today|Tomorrow) /, ""), label: `Arrival at ${to}`, done: false },
+  ]
 }
