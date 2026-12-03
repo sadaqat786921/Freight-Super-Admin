@@ -39,6 +39,7 @@ function DeliveryDetailPage() {
   const [text, setText] = useState("")
   const [addDriver, setAddDriver] = useState(false)
   const [step, setStep] = useState(1)
+  const [inv, setInv] = useState({ van: d.van || "", name: "", email: "", phone: "", via: "Email" })
   const [toast, show] = useToast()
   const failed = d.docs.filter((x) => x.status === "Failed")
   const needed = docRules[d.category] || d.docs.map((x) => x.name)
@@ -73,7 +74,7 @@ function DeliveryDetailPage() {
         <>
           {failed.length > 0 && <Btn kind="soft" onClick={() => show("Request sent to the customer in the Transport Room")}>Ask Customer for Document</Btn>}
           {d.status === "Waiting for Carrier" && tab !== "carrier" && <Btn onClick={() => setTab("carrier")}>Choose Carrier</Btn>}
-          {d.carrier && !d.driver && <Btn icon={<UserPlus size={14} />} onClick={() => { setStep(1); setAddDriver(true) }}>Add Driver</Btn>}
+          {d.carrier && !d.driver && <Btn icon={<UserPlus size={14} />} onClick={() => { setStep(1); setAddDriver(true) }}>Invite Driver</Btn>}
           {(d.status === "On the Road" || d.status === "Problem") && tab !== "room" && <Btn kind="outline" icon={<MessageSquare size={14} />} onClick={() => setTab("room")}>Open Transport Room</Btn>}
           {d.status === "Problem" && <Btn kind="danger" onClick={() => go("/alerts")}>Arrange Backup Van</Btn>}
         </>
@@ -138,7 +139,7 @@ function DeliveryDetailPage() {
                 <Initials name={d.driver || "?"} square={false} size={48} />
                 <div className="flex-1">
                   <Button className="text-left font-bold text-heading hover:text-brand" onClick={() => d.driver && go(`/drivers/${slug(d.driver)}`)}>{d.driver || "No driver yet"}</Button>
-                  <Text className="text-xs text-muted">{d.carrier} · {d.van}</Text>
+                  <Text className="text-xs text-muted">{d.carrier} · van {d.van} · access for this trip only</Text>
                 </div>
               </div>
               <div className="mt-4 grid grid-cols-2 gap-2">
@@ -184,8 +185,10 @@ function DeliveryDetailPage() {
               ["Customer", d.customer], ["Pickup", `${d.from} · ${d.pickup}`], ["Drop-off", `${d.to} · ${d.eta}`],
               ["Goods", d.goods], ["Weight", d.weight], ["AI goods category", <span className="rounded-full bg-brand-light px-2.5 py-0.5 text-xs font-bold text-brand">{d.category}</span>],
               ["Carrier", d.carrier ? <Button className="font-semibold text-brand hover:underline" onClick={() => go(`/carriers/${carrierObj?.id}`)}>{d.carrier}</Button> : "Not assigned"],
-              ["Driver", d.driver ? <Button className="font-semibold text-brand hover:underline" onClick={() => go(`/drivers/${slug(d.driver!)}`)}>{d.driver}</Button> : "Not added"],
+              ["Driver (this trip)", d.driver ? <Button className="font-semibold text-brand hover:underline" onClick={() => go(`/drivers/${slug(d.driver!)}`)}>{d.driver}</Button> : "Not invited yet"],
               ["Van", d.van ? <Button className="font-semibold text-brand hover:underline" onClick={() => go(`/vans/${slug(d.van!)}`)}>{d.van}</Button> : "—"],
+              ["Driver access", !d.driver ? "—" : d.status === "Delivered" ? "Ended · logged out automatically" : "Open until the delivery is signed"],
+              ["Customer rating (company)", d.rating ? <span className="text-warning">{"★".repeat(d.rating.stars)}<span className="text-border">{"★".repeat(5 - d.rating.stars)}</span></span> : "—"],
             ]} />
           </Panel>
           <div className="flex flex-col gap-5">
@@ -239,15 +242,15 @@ function DeliveryDetailPage() {
             <Panel title="Assigned carrier" className="col-span-2 border border-border shadow-none!">
               <div className="flex items-center gap-4">
                 <Initials name={d.carrier} size={48} />
-                <div className="flex-1"><TwoLine top={d.carrier} bottom={`Score ${carrierObj?.score} · On-time ${carrierObj?.onTime}% · ★ ${carrierObj?.rating.toFixed(1)}`} /></div>
+                <div className="flex-1"><TwoLine top={d.carrier} bottom={`Score ${carrierObj?.score} · On-time ${carrierObj?.onTime}% · Customer rating ★ ${carrierObj?.rating.toFixed(1)}`} /></div>
                 <Btn kind="outline" onClick={() => go(`/carriers/${carrierObj?.id}`)}>Open Carrier</Btn>
               </div>
               <div className="mt-5 grid grid-cols-2 gap-3">
                 <div className="rounded-xl bg-surface p-4"><Text className="text-xs font-bold uppercase text-muted">Van</Text><Text className="mt-1 font-semibold text-heading">{d.van || "Not chosen yet"}</Text></div>
-                <div className="rounded-xl bg-surface p-4"><Text className="text-xs font-bold uppercase text-muted">Driver</Text><Text className="mt-1 font-semibold text-heading">{d.driver || "Not added yet"}</Text></div>
+                <div className="rounded-xl bg-surface p-4"><Text className="text-xs font-bold uppercase text-muted">Driver</Text><Text className="mt-1 font-semibold text-heading">{d.driver || "Not invited yet"}</Text><Text className="text-xs text-muted">{d.driver ? (d.status === "Delivered" ? "Logged out after the trip" : "Invited for this trip only") : "The carrier invites a free driver by email or chat"}</Text></div>
               </div>
             </Panel>
-            <AIBox title="Why this carrier">Closest free refrigerated van, 96% on-time on Barcelona–Lyon, driver trained for pharma cold chain. Chosen by Albert Flores (AI first choice).</AIBox>
+            <AIBox title="Why this carrier">Closest free refrigerated van, 96% on-time on Barcelona–Lyon, van cleared for pharma cold chain. Chosen by Albert Flores (AI first choice).</AIBox>
           </div>
         ) : (
           <div className="flex flex-col gap-4">
@@ -292,7 +295,7 @@ function DeliveryDetailPage() {
                 <Text className="text-sm font-bold text-heading">Transport Room · {d.ref}</Text>
                 <Text className="flex items-center gap-1 text-xs text-muted"><Languages size={12} /> Messages are translated for each person automatically</Text>
               </div>
-              {!d.driver && d.carrier && <Btn icon={<UserPlus size={14} />} onClick={() => { setStep(1); setAddDriver(true) }}>Add Driver</Btn>}
+              {!d.driver && d.carrier && <Btn icon={<UserPlus size={14} />} onClick={() => { setStep(1); setAddDriver(true) }}>Invite Driver</Btn>}
             </div>
             <div className="flex flex-1 flex-col gap-4 overflow-y-auto p-4">
               {msgs.map((m, i) => {
@@ -334,12 +337,12 @@ function DeliveryDetailPage() {
                 [d.customer, "Customer", "Laura Méndez"],
                 ["EXTRIA team", "Your team", "Albert Flores"],
                 [d.carrier || "—", "Carrier", carrierObj?.dispatcher || carrierObj?.owner || "—"],
-                [d.driver || "No driver yet", "Driver", d.van || ""],
+                [d.driver || "No driver yet", "Driver", d.van ? `van ${d.van} · this trip only` : ""],
               ].map(([n, r, s]) => (
                 <div key={r} className="flex items-center gap-3 border-b border-neutral-bg py-2.5 last:border-0">
                   <Initials name={n} square={false} size={30} />
                   <div className="flex-1">{r === "Driver" && d.driver ? <Button className="text-left" onClick={() => go(`/drivers/${slug(d.driver!)}`)}><TwoLine top={<span className="hover:text-brand">{n}</span>} bottom={`${r} · ${s}`} /></Button> : <TwoLine top={n} bottom={`${r} · ${s}`} />}</div>
-                  {r === "Driver" && !d.driver && d.carrier && <Btn kind="ghost" onClick={() => { setStep(1); setAddDriver(true) }}>+ Add</Btn>}
+                  {r === "Driver" && !d.driver && d.carrier && <Btn kind="ghost" onClick={() => { setStep(1); setAddDriver(true) }}>+ Invite</Btn>}
                 </div>
               ))}
               <div className="flex items-center gap-3 pt-2.5">
@@ -357,7 +360,8 @@ function DeliveryDetailPage() {
             <div className="flex h-48 items-center justify-center rounded-2xl bg-neutral-bg text-muted"><Camera size={28} /></div>
             <div className="flex h-48 items-center justify-center rounded-2xl border border-border font-[cursive] text-3xl text-heading">J. Puig</div>
             <Panel title="Delivered" className="border border-border shadow-none!">
-              <KV cols={1} items={[["Received by", "Jordi Puig"], ["Time", "Fri 14:02"], ["Driver", d.driver || "—"], ["Customer rating for driver", "★★★★★"]]} />
+              <KV cols={1} items={[["Received by", "Jordi Puig"], ["Time", "Fri 14:02"], ["Driver", `${d.driver || "—"} · van ${d.van || "—"}`], ["Driver access", "Ended · logged out automatically"], ["Customer rating for the company", d.rating ? `${"★".repeat(d.rating.stars)}${"☆".repeat(5 - d.rating.stars)}` : "Not rated yet"]]} />
+              {d.rating && <Text className="mt-3 text-sm text-body">“{d.rating.text}” — {d.rating.by}</Text>}
             </Panel>
           </div>
         ) : (
@@ -368,9 +372,15 @@ function DeliveryDetailPage() {
       {tab === "history" && (
         <Timeline items={[
           ...log,
+          ...(d.status === "Delivered" ? [
+            { when: "After delivery", who: d.customer, text: d.rating ? `Rated ${d.carrier} ${d.rating.stars} of 5` : "Asked to rate the carrier company" },
+            { when: "Delivered", who: "System", text: `${d.driver} was logged out automatically. Access to van ${d.van} closed`, color: "var(--color-success)" },
+            { when: "Delivered", who: d.driver || "Driver", text: "Uploaded the photo and the receiver's signature" },
+          ] : []),
           { when: "12:20", who: "Albert Flores", text: "Approved the AI customer update (new arrival 16:05)", color: "var(--color-purple)" },
-          { when: "08:02", who: "Carlos Romero", text: "Started the trip. Live tracking on" },
-          { when: "Yesterday 17:40", who: "Iberia Express Cargo", text: "Accepted the job and added driver Carlos Romero" },
+          { when: "08:02", who: d.driver || "Carlos Romero", text: "Started the trip. Live tracking on" },
+          { when: "07:40", who: d.driver || "Carlos Romero", text: "Opened the invite, logged in with a one-time code and picked the app language" },
+          { when: "Yesterday 17:40", who: d.carrier || "Iberia Express Cargo", text: `Accepted the job, chose van ${d.van || "7310 HJP"} and invited ${d.driver || "Carlos Romero"} by email for this trip` },
           { when: "Yesterday 17:12", who: "Albert Flores", text: "Chose Iberia Express Cargo (AI first choice)", color: "var(--color-purple)" },
           { when: "Yesterday 16:58", who: "AI Helper", text: `Classed goods as ${d.category}. All documents passed`, color: "var(--color-brand)" },
           { when: "Yesterday 16:50", who: "Laura Méndez", text: "Requested the delivery and paid" },
@@ -378,27 +388,36 @@ function DeliveryDetailPage() {
       )}
 
       {addDriver && (
-        <Modal title="Add a driver to this delivery" sub={`${d.ref} · ${d.carrier}`} onClose={() => setAddDriver(false)}
+        <Modal title="Invite a driver for this trip" sub={`${d.ref} · ${d.carrier}`} onClose={() => setAddDriver(false)}
           footer={step === 1
-            ? <><Btn kind="outline" onClick={() => setAddDriver(false)}>Cancel</Btn><Btn onClick={() => setStep(2)}>Send Invite</Btn></>
-            : <Btn onClick={() => { setAddDriver(false); setD({ ...d, driver: "Miguel Torres" }); addLog("Added driver Miguel Torres to the Transport Room"); show("Driver joined the Transport Room") }}>Done</Btn>}>
+            ? <><Btn kind="outline" onClick={() => setAddDriver(false)}>Cancel</Btn><Btn onClick={() => { if (!inv.van || !inv.name || !inv.email) { show("Add the van, the driver's name and email first"); return } setStep(2) }}>Send Invite</Btn></>
+            : <Btn onClick={() => { setAddDriver(false); setD({ ...d, driver: inv.name, van: inv.van }); addLog(`Invited ${inv.name} by ${inv.via.toLowerCase()} to drive van ${inv.van} for this trip`); show("Invite sent. Saved in History.") }}>Done</Btn>}>
           {step === 1 ? (
             <div className="flex flex-col gap-3">
-              <Field label="Pick from the carrier's drivers">
-                <select className={inputCls}><option>New driver…</option>{carrierObj?.drivers.map((x) => <option key={x.name}>{x.name} · {x.language}</option>)}</select>
+              <Field label="Van for this trip">
+                <select value={inv.van} onChange={(e) => setInv({ ...inv, van: e.target.value })} className={inputCls}><option value="">Choose a van…</option>{carrierObj?.vans.filter((v) => v.papers !== "Expired").map((v) => <option key={v.plate} value={v.plate}>{v.plate} · {v.type} · {v.capacity}</option>)}</select>
+              </Field>
+              <Field label="A driver who did a trip before (optional)">
+                <select className={inputCls} onChange={(e) => { const x = carrierObj?.drivers.find((y) => y.name === e.target.value); setInv({ ...inv, name: x?.name || "", email: x?.email || "", phone: x?.phone || "" }) }}>
+                  <option value="">New driver…</option>
+                  {carrierObj?.drivers.filter((x) => x.status === "Logged out").map((x) => <option key={x.name} value={x.name}>{x.name} · {x.trips} trips before</option>)}
+                </select>
               </Field>
               <div className="grid grid-cols-2 gap-3">
-                <Field label="Full name"><input className={inputCls} defaultValue="Miguel Torres" /></Field>
-                <Field label="Mobile number"><input className={inputCls} defaultValue="+34 611 908 221" /></Field>
+                <Field label="Full name"><input value={inv.name} onChange={(e) => setInv({ ...inv, name: e.target.value })} className={inputCls} placeholder="e.g. Miguel Torres" /></Field>
+                <Field label="Email"><input value={inv.email} onChange={(e) => setInv({ ...inv, email: e.target.value })} className={inputCls} placeholder="name@email.com" /></Field>
               </div>
-              <Field label="App language"><select className={inputCls}><option>Spanish</option><option>English</option><option>French</option><option>Romanian</option></select></Field>
-              <Text className="text-xs text-muted">Your team or the carrier can add the driver. This is saved in the room's history.</Text>
+              <div className="grid grid-cols-2 gap-3">
+                <Field label="Mobile (for chat link)"><input value={inv.phone} onChange={(e) => setInv({ ...inv, phone: e.target.value })} className={inputCls} placeholder="+34 6.. ... ..." /></Field>
+                <Field label="Send by"><select value={inv.via} onChange={(e) => setInv({ ...inv, via: e.target.value })} className={inputCls}><option>Email</option><option>WhatsApp chat link</option><option>Email and WhatsApp</option></select></Field>
+              </div>
+              <Text className="text-xs text-muted">Usually the carrier invites the driver. Your team can do it for them. The driver picks their own app language when they log in.</Text>
             </div>
           ) : (
             <div className="flex flex-col items-center gap-3 py-4 text-center">
               <div className="flex h-14 w-14 items-center justify-center rounded-full bg-success-bg text-success"><CheckCircle2 size={28} /></div>
-              <Text className="font-bold text-heading">Invite sent by SMS</Text>
-              <Text className="text-sm text-muted">Miguel opens the link, logs in with a phone code and joins the room. If he hasn't joined 2 hours before pickup, the AI reminds him and then alerts your team.</Text>
+              <Text className="font-bold text-heading">Invite sent by {inv.via.toLowerCase()}</Text>
+              <Text className="text-sm text-muted">{inv.name.split(" ")[0]} opens the link, logs in with a one-time code, adds their phone and picks the app language. They can use van {inv.van} for this trip only. When the delivery is signed, they are logged out automatically.</Text>
             </div>
           )}
         </Modal>

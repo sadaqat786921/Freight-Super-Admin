@@ -93,6 +93,8 @@ export function AISettings() {
 
 /* ---------------- Automations ---------------- */
 const rules = [
+  { name: "Log the driver out when the trip is delivered", when: "Photo and signature uploaded", action: "End the driver's access and close the van login", approval: false, on: true, runs: 61 },
+  { name: "Remind carrier to invite a driver", when: "Van booked, no driver 3 h before pickup", action: "Push + email to the carrier, then alert the dispatcher", approval: false, on: true, runs: 12 },
   { name: "Remind driver if trip not started", when: "15 min after pickup time", action: "Push + SMS to driver, then alert carrier", approval: false, on: true, runs: 42 },
   { name: "Tell customer about a delay", when: "Arrival slips more than 20 min", action: "AI writes the message — a person approves", approval: true, on: true, runs: 17 },
   { name: "Offer to next carrier", when: "No answer to an offer in 60 min", action: "AI prepares the next offer — dispatcher approves", approval: true, on: true, runs: 9 },

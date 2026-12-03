@@ -60,7 +60,7 @@ export default function Deliveries() {
             <Td className="whitespace-nowrap">{d.from} → {d.to}</Td>
             <Td><TwoLine top={d.category} bottom={d.weight} /></Td>
             <Td><TwoLine top={d.pickup} bottom={`Arrives ${d.eta}`} /></Td>
-            <Td>{d.carrier ? <TwoLine top={d.carrier} bottom={d.driver || "Driver not added"} /> : <Text className="text-xs font-semibold text-shade-d97706">Not assigned</Text>}</Td>
+            <Td>{d.carrier ? <TwoLine top={d.carrier} bottom={d.driver ? `${d.driver} · van ${d.van}` : d.van ? `Van ${d.van} · driver not invited yet` : "Van not chosen yet"} /> : <Text className="text-xs font-semibold text-shade-d97706">Not assigned</Text>}</Td>
             <Td><Status value={d.status} /></Td>
             <Td><div className="w-24"><Bar value={d.progress} color={d.status === "Problem" ? "var(--color-danger)" : d.status === "Delivered" ? "var(--color-success)" : "var(--color-brand)"} /></div></Td>
           </Row>

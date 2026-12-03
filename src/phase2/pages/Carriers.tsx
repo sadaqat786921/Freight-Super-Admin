@@ -48,7 +48,7 @@ export default function Carriers() {
             <SearchBox value={q} onChange={setQ} placeholder="Search carrier or owner..." />
             <Chips options={statuses} value={st} onChange={setSt} counts={counts} />
           </Toolbar>
-          <DataTable head={["Carrier", "Service area", "Status", "Verification", "Vans / Drivers", "Score", "Owner"]} isEmpty={list.length === 0}>
+          <DataTable head={["Carrier", "Service area", "Status", "Verification", "Vans · drivers on trips", "Score", "Owner"]} isEmpty={list.length === 0}>
             {list.map((c) => (
               <Row key={c.id} onClick={() => go(`/carriers/${c.id}`)}>
                 <Td>
@@ -65,7 +65,7 @@ export default function Carriers() {
                     <span className="text-muted">KYC · <b className={c.kyc === "Passed" ? "text-success" : "text-shade-d97706"}>{c.kyc}</b></span>
                   </div>
                 </Td>
-                <Td>{c.vans.length} vans · {c.drivers.length} drivers</Td>
+                <Td>{c.vans.length} vans · {c.drivers.filter((d) => d.status === "On a trip").length} on trips</Td>
                 <Td>
                   {c.score ? (
                     <div className="flex w-24 items-center gap-2"><Bar value={c.score} color={c.score > 85 ? "var(--color-brand)" : "var(--color-warning)"} /><b className="text-heading">{c.score}</b></div>
@@ -96,7 +96,7 @@ export default function Carriers() {
       )}
 
       {view === "cards" && (
-        <DataTable head={["Rank", "Carrier", "Score", "On-time", "Accepts offers", "Problems / 100", "Driver rating", "Deliveries"]}>
+        <DataTable head={["Rank", "Carrier", "Score", "On-time", "Accepts offers", "Problems / 100", "Customer rating", "Deliveries"]}>
           {ranked.map((c, i) => (
             <Row key={c.id} onClick={() => go(`/carriers/${c.id}`)}>
               <Td className="font-bold text-heading">#{i + 1}</Td>

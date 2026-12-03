@@ -25,7 +25,7 @@ export default function InvitePortal({
   const steps =
     kind === "customer"
       ? ["Set a password on the website or mobile app", "Confirm company details (pre-filled from this deal)", "Upload company papers and pass the ID check (KYC / KYB)", "Book deliveries once verified"]
-      : ["Set a password on the website or mobile app", "Check company details (pre-filled from the onboarding form)", "Upload licence, insurance and pass the ID check (KYC / KYB)", "Add vans, drivers and a dispatcher login"]
+      : ["Set a password on the website or mobile app", "Check company details (pre-filled from the onboarding form)", "Upload licence, insurance and pass the ID check (KYC / KYB)", "Add vans (each van gets its own driver login) and a dispatcher login. Drivers are invited for each trip"]
   return (
     <>
       <Btn kind={sent ? "outline" : "primary"} icon={sent ? <CheckCircle2 size={14} /> : <Send size={14} />} onClick={() => setOpen(true)} className={compact ? "h-8 px-3 text-xs" : ""}>
