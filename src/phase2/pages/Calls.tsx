@@ -13,7 +13,7 @@ export default function Calls() {
       <div className="grid grid-cols-4 gap-4">
         <Stat label="Calls today" value="38" sub="31 answered by the AI" subColor="var(--color-success)" />
         <Stat label="Sent to a person" value="5" sub="Address or price changes" subColor="var(--color-shade-d97706)" />
-        <Stat label="No answer" value="2" sub="Escalated to dispatch" subColor="var(--color-danger)" />
+        <Stat label="No answer" value="2" sub="Sent to dispatch" subColor="var(--color-danger)" />
         <Stat label="Average length" value="1:36" sub="minutes" />
       </div>
       <DataTable head={["Who", "Direction", "Topic", "Delivery", "Language", "Length", "Outcome", "Time"]}>
@@ -25,7 +25,7 @@ export default function Calls() {
             <Td>{c.delivery}</Td>
             <Td>{c.lang}</Td>
             <Td>{c.length}</Td>
-            <Td><Status value={c.outcome === "Answered by AI" ? "Resolved" : c.outcome === "No answer" ? "Failed" : "Escalated"} dot={false} /> <span className="ml-1 text-xs text-muted">{c.outcome}</span></Td>
+            <Td><Status value={c.outcome === "Answered by AI" ? "Resolved" : c.outcome === "No answer" ? "Failed" : "Sent to a Person"} dot={false} /> <span className="ml-1 text-xs text-muted">{c.outcome}</span></Td>
             <Td>{c.time}</Td>
           </Row>
         ))}
@@ -57,7 +57,7 @@ export function CallDetail() {
       backLabel="Calls"
       onBack={() => go("/calls")}
       crumb={c.topic}
-      status={<Status value={outcome === "Answered by AI" || outcome === "Handled by a person" ? "Resolved" : outcome === "No answer" ? "Failed" : "Escalated"} />}
+      status={<Status value={outcome === "Answered by AI" || outcome === "Handled by a person" ? "Resolved" : outcome === "No answer" ? "Failed" : "Sent to a Person"} />}
       tabs={[["summary", "Summary"], ["transcript", "Transcript"], ["history", "History"]]}
       tab={tab}
       setTab={setTab}

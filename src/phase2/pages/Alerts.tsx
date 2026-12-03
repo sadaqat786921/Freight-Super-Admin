@@ -66,8 +66,8 @@ export default function Alerts() {
               <div className="mt-4 flex justify-end gap-2 border-t border-neutral-bg pt-4">
                 {deliveryId(a.delivery) && <Btn kind="ghost" onClick={() => go(`/deliveries/${deliveryId(a.delivery)}`)}>Open Delivery</Btn>}
                 {a.status === "Open" && <Btn kind="outline" icon={<Search size={14} />} onClick={() => { setStatus(a.id, "Investigating", "You are checking this. The AI is calling the driver."); show("Marked as investigating. The AI is calling the driver.") }}>Investigate</Btn>}
-                {a.status === "Escalated" && manager && <Btn kind="outline" icon={<UserCheck size={14} />} onClick={() => { setStatus(a.id, "Investigating", "The Operations Manager took over. Decision and reason are saved in History."); show("You took over this problem. Saved in History.") }}>Take Over</Btn>}
-                {a.level === "High" && a.status !== "Escalated" && <Btn kind="outline" icon={<ArrowUpRight size={14} />} onClick={() => { setStatus(a.id, "Escalated", "Sent to the Operations Manager"); show("Escalated to the Operations Manager") }}>Escalate</Btn>}
+                {a.status === "With Manager" && manager && <Btn kind="outline" icon={<UserCheck size={14} />} onClick={() => { setStatus(a.id, "Investigating", "The Operations Manager took over. Decision and reason are saved in History."); show("You took over this problem. Saved in History.") }}>Take Over</Btn>}
+                {a.level === "High" && a.status !== "With Manager" && <Btn kind="outline" icon={<ArrowUpRight size={14} />} onClick={() => { setStatus(a.id, "With Manager", "Sent to the Operations Manager"); show("Sent to the Operations Manager") }}>Send to Manager</Btn>}
                 <Btn kind="outline" icon={<X size={14} />} onClick={() => { setWhy(""); setDismiss(a.id) }}>Dismiss</Btn>
                 {a.title.includes("stopped") ? (
                   <Btn kind="danger" icon={<Truck size={14} />} onClick={() => { setVan(0); setBackup(a.id) }}>Arrange Backup Van</Btn>

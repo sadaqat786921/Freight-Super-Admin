@@ -361,7 +361,7 @@ export const alerts = [
 export const calls = [
   { id: "p1", who: "Laura Méndez", org: "Iberia Pharma Labs", dir: "Incoming", topic: "Where is my delivery?", delivery: "EX-24081", length: "1:48", outcome: "Answered by AI", time: "09:32", summary: "Customer asked for the arrival time. AI gave 15:40 and promised an update if it changes.", lang: "English" },
   { id: "p2", who: "Carlos Romero", org: "Iberia Express Cargo", dir: "Outgoing", topic: "Pickup confirmation", delivery: "EX-24081", length: "0:52", outcome: "Answered by AI", time: "08:35", summary: "AI confirmed the driver was at the pickup gate. Driver confirmed 12 pallets.", lang: "Spanish" },
-  { id: "p3", who: "Luc Martin", org: "Lyon Rapide Transport", dir: "Outgoing", topic: "Van stopped", delivery: "EX-24085", length: "0:00", outcome: "No answer", time: "10:45", summary: "Driver did not answer. Alert escalated to the dispatcher.", lang: "French" },
+  { id: "p3", who: "Luc Martin", org: "Lyon Rapide Transport", dir: "Outgoing", topic: "Van stopped", delivery: "EX-24085", length: "0:00", outcome: "No answer", time: "10:45", summary: "Driver did not answer. Alert sent to the dispatcher.", lang: "French" },
   { id: "p4", who: "Pablo Ortega", org: "Valencia Fresh Foods", dir: "Incoming", topic: "Wants to change delivery address", delivery: "EX-24082", length: "2:31", outcome: "Sent to a person", time: "11:10", summary: "Customer asked to change the drop-off address. AI cannot change addresses, so the call was sent to Support.", lang: "Spanish" },
 ]
 

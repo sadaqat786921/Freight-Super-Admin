@@ -42,6 +42,8 @@ const statusMap: Record<string, Variant> = {
   Draft: "warning",
   "New Request": "purple",
   Escalated: "purple",
+  "With Manager": "purple",
+  "Sent to a Person": "purple",
   Checking: "brand",
   "Reply sent": "brand",
   Investigating: "warning",

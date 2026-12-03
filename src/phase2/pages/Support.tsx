@@ -79,7 +79,7 @@ export default function Support() {
                     <option>Dispatcher (Raúl Campos)</option>
                     <option>Finance (David Klein)</option>
                   </select>
-                  <Btn kind="outline" icon={<Users size={14} />} onClick={() => { setStatus("Escalated"); add(t.id, { who: "System", text: "Escalated to the Operations Manager", note: true }); show("Escalated to the Operations Manager") }}>Escalate</Btn>
+                  <Btn kind="outline" icon={<Users size={14} />} onClick={() => { setStatus("With Manager"); add(t.id, { who: "System", text: "Sent to the Operations Manager", note: true }); show("Sent to the Operations Manager") }}>Send to Manager</Btn>
                 </div>
                 <div className="flex gap-2">
                   <Btn kind="outline" icon={<CheckCircle2 size={14} />} onClick={close}>Close Ticket</Btn>

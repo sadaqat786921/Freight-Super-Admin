@@ -51,7 +51,7 @@ export const ROLE_INFO: Record<string, { group: string; desc: string }> = {
   Admin: { group: "Administration", desc: "Everything, including all of Settings" },
   "Sales & Lead-Gen": { group: "Sales", desc: "Finds leads and moves deals in the Pipeline" },
   Dispatcher: { group: "Operations", desc: "Assigns carriers and watches live deliveries" },
-  "Operations Manager": { group: "Operations", desc: "Oversees the network, escalations and automations" },
+  "Operations Manager": { group: "Operations", desc: "Oversees the network, problems sent to them and automations" },
   Support: { group: "Operations", desc: "Answers questions the AI hands over" },
   Finance: { group: "Finance", desc: "Approves payouts, invoices and bonuses" },
   "AI Admin": { group: "Administration", desc: "Controls what the AI does and what it costs" },
