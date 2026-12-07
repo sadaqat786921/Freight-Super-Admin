@@ -1,17 +1,17 @@
 import { useState } from "react"
 import { useNavigate, useParams } from "react-router"
-import { BadgeCheck, FileText, LogOut, Mail, Pause, Play, Send } from "lucide-react"
+import { BadgeCheck, FileText, Mail, Pause, Play, Plus, Star } from "lucide-react"
 import Text from "@/components/ui/Text"
 import {
   AIBox, Bar, Btn, Check, DataTable, DetailShell, Field, Initials, KV, Modal, Panel, Row, Status, SubTitle, Td, Timeline, TwoLine, inputCls, useToast,
 } from "@/phase2/ui"
-import { carriers, deliveries, payouts, ratingsFor, slug, type Driver } from "@/phase2/data"
+import { carriers, deliveries, payouts, ratingsFor, slug } from "@/phase2/data"
 
 const tabs: [string, string][] = [
   ["overview", "Overview"],
   ["kyc", "KYC / KYB"],
   ["vans", "Vans"],
-  ["people", "Users & Trip Drivers"],
+  ["people", "Users & Drivers"],
   ["deliveries", "Deliveries"],
   ["card", "Report Card"],
   ["payouts", "Payouts"],
@@ -30,20 +30,7 @@ function CarrierDetailPage() {
   const [c, setC] = useState(carriers.find((k) => k.id === id) || carriers[0])
   const [tab, setTab] = useState("overview")
   const [addDriver, setAddDriver] = useState(false)
-  const [drivers, setDrivers] = useState<Driver[]>(c.drivers)
-  const [log, setLog] = useState<{ when: string; who: string; text: string; color?: string }[]>([])
-  const [inv, setInv] = useState({ van: "", trip: "", name: "", email: "", phone: "", via: "Email" })
   const [toast, show] = useToast()
-  const ratings = ratingsFor(c.company)
-  const openTrips = deliveries.filter((d) => d.carrier === c.company && !d.driver && d.status !== "Delivered")
-  const sendInvite = () => {
-    if (!inv.van || !inv.name || !inv.email) { show("Add the van, the driver's name and email first"); return }
-    const trip = inv.trip || openTrips[0]?.ref || "Next trip"
-    setDrivers((l) => [{ name: inv.name, email: inv.email, phone: inv.phone || "—", language: "Chosen at login", licence: "Checked at login", van: inv.van, trip, trips: 0, status: "Invite sent", lastSeen: "—" }, ...l.filter((x) => x.name !== inv.name)])
-    setLog((l) => [{ when: "Just now", who: "Albert Flores", text: `Invited ${inv.name} by ${inv.via.toLowerCase()} to drive van ${inv.van} for ${trip}. Access ends when the trip is delivered.`, color: "var(--color-purple)" }, ...l])
-    setAddDriver(false); setInv({ van: "", trip: "", name: "", email: "", phone: "", via: "Email" })
-    show(`Invite sent to ${inv.email}. Saved in History.`)
-  }
   const verified = c.kyb === "Passed" && c.kyc === "Passed"
   const myDeliveries = deliveries.filter((d) => d.carrier === c.company)
   const myPayouts = payouts.filter((p) => p.carrier === c.company)
@@ -99,7 +86,7 @@ function CarrierDetailPage() {
             <Panel title="Company details (from the onboarding form)" className="border border-border shadow-none!">
               <KV items={[
                 ["Company", c.company], ["Base", c.location], ["Service area", c.area.join(", ")],
-                ["Owner", <TwoLine top={c.owner} bottom={c.ownerEmail} />], ["Carrier dispatcher", c.dispatcher || "Not added yet"], ["Fleet", `${c.vans.length} vans · each van has its own driver login`],
+                ["Owner", <TwoLine top={c.owner} bottom={c.ownerEmail} />], ["Carrier dispatcher", c.dispatcher || "Not added yet"], ["Fleet", `${c.vans.length} vans · ${c.drivers.length} drivers`],
                 ["Transport licence", c.licenceExpiry === "—" ? "—" : `Valid until ${c.licenceExpiry}`], ["Insurance", c.insuranceExpiry === "—" ? "—" : `Valid until ${c.insuranceExpiry}`], ["Money owed", c.owed],
               ]} />
             </Panel>
@@ -107,7 +94,7 @@ function CarrierDetailPage() {
               {myDeliveries.filter((d) => d.status !== "Delivered").length === 0 && <Text className="py-6 text-center text-sm text-shade-9ca3af">No active deliveries.</Text>}
               {myDeliveries.filter((d) => d.status !== "Delivered").map((d) => (
                 <div key={d.id} onClick={() => go(`/deliveries/${d.id}`)} className="flex cursor-pointer items-center justify-between border-b border-neutral-bg py-3 last:border-0">
-                  <TwoLine top={`${d.ref} · ${d.from} → ${d.to}`} bottom={`${d.van ? `Van ${d.van}` : "No van yet"} · ${d.driver || "No driver invited yet"}`} />
+                  <TwoLine top={`${d.ref} · ${d.from} → ${d.to}`} bottom={`${d.driver || "No driver yet"} · ${d.van || ""}`} />
                   <Status value={d.status} />
                 </div>
               ))}
@@ -164,7 +151,7 @@ function CarrierDetailPage() {
       )}
 
       {tab === "vans" && (
-        <DataTable head={["Plate", "Type", "Capacity", "Vehicle papers", "Branding", "Driver logged in", "Now"]} isEmpty={c.vans.length === 0} empty="No vans added yet.">
+        <DataTable head={["Plate", "Type", "Capacity", "Vehicle papers", "Branding", "Now"]} isEmpty={c.vans.length === 0} empty="No vans added yet.">
           {c.vans.map((v) => (
             <Row key={v.plate} onClick={() => go(`/vans/${slug(v.plate)}`)}>
               <Td className="font-bold text-heading">{v.plate}</Td>
@@ -172,8 +159,7 @@ function CarrierDetailPage() {
               <Td>{v.capacity}</Td>
               <Td><Status value={v.papers} /></Td>
               <Td>{v.branded ? <span className="rounded bg-purple-bg px-2 py-0.5 text-xs font-bold text-purple">EXTRIA branded</span> : "—"}</Td>
-              <Td>{(() => { const dr = drivers.find((x) => x.van === v.plate && x.status !== "Logged out"); return dr ? <TwoLine top={dr.name} bottom={dr.status === "Invite sent" ? "Invite sent" : `On trip ${dr.trip}`} /> : <span className="text-muted">Nobody · login closed</span> })()}</Td>
-              <Td><Status value={v.status === "Available" ? "Free" : v.status} /></Td>
+              <Td>{v.status}</Td>
             </Row>
           ))}
         </DataTable>
@@ -197,17 +183,13 @@ function CarrierDetailPage() {
             </DataTable>
           </div>
           <div>
-            <SubTitle right={<Btn kind="outline" icon={<Send size={14} />} onClick={() => setAddDriver(true)}>Invite a Driver for a Trip</Btn>}>Trip drivers</SubTitle>
-            <div className="mb-3 flex items-start gap-2 rounded-xl bg-shade-eff6ff px-4 py-3 text-sm text-body">
-              <LogOut size={16} className="mt-0.5 shrink-0 text-brand" />
-              Drivers are invited for one trip at a time. They log in to the van's driver login, pick their language, do the trip, and are logged out automatically when the delivery is done. For the next trip they need a new invite.
-            </div>
-            <DataTable head={["Driver", "Van", "Trip", "App language", "Trips with this carrier", "Access", "Last seen"]} isEmpty={drivers.length === 0} empty="No drivers invited yet. Invite one when a van is booked.">
-              {drivers.map((d) => (
+            <SubTitle right={<Btn kind="outline" icon={<Plus size={14} />} onClick={() => setAddDriver(true)}>Add Driver</Btn>}>Drivers</SubTitle>
+            <DataTable head={["Driver", "Phone", "App language", "Licence", "Trips", "Now"]} isEmpty={c.drivers.length === 0} empty="No drivers yet.">
+              {c.drivers.map((d) => (
                 <Row key={d.name} onClick={() => go(`/drivers/${slug(d.name)}`)}>
-                  <Td><div className="flex items-center gap-3"><Initials name={d.name} square={false} size={32} /><TwoLine top={d.name} bottom={d.email} /></div></Td>
-                  <Td>{d.van}</Td><Td className="font-semibold text-heading">{d.trip}</Td><Td>{d.language}</Td><Td>{d.trips}</Td>
-                  <Td><Status value={d.status} /></Td><Td>{d.lastSeen}</Td>
+                  <Td><div className="flex items-center gap-3"><Initials name={d.name} square={false} size={32} /><b className="text-heading">{d.name}</b></div></Td>
+                  <Td>{d.phone}</Td><Td>{d.language}</Td><Td>{d.licence}</Td>
+                  <Td>{d.trips}</Td><Td>{d.status}</Td>
                 </Row>
               ))}
             </DataTable>
@@ -216,11 +198,11 @@ function CarrierDetailPage() {
       )}
 
       {tab === "deliveries" && (
-        <DataTable head={["Reference", "Customer", "Route", "Van · Driver", "Status", "Customer rating", "Price"]} isEmpty={myDeliveries.length === 0} empty="No deliveries yet.">
+        <DataTable head={["Reference", "Customer", "Route", "Driver", "Status", "Customer rating", "Price"]} isEmpty={myDeliveries.length === 0} empty="No deliveries yet.">
           {myDeliveries.map((d) => (
             <Row key={d.id} onClick={() => go(`/deliveries/${d.id}`)}>
               <Td className="font-bold text-heading">{d.ref}</Td><Td>{d.customer}</Td><Td>{d.from} → {d.to}</Td>
-              <Td>{d.van || "—"} · {d.driver || "—"}</Td><Td><Status value={d.status} /></Td><Td>{d.rating ? <span className="text-warning">{"★".repeat(d.rating.stars)}<span className="text-border">{"★".repeat(5 - d.rating.stars)}</span></span> : "—"}</Td><Td className="font-semibold">{d.price}</Td>
+              <Td>{d.driver || "—"}</Td><Td><Status value={d.status} /></Td><Td>{d.rating ? <span className="text-warning">{"★".repeat(d.rating.stars)}<span className="text-border">{"★".repeat(5 - d.rating.stars)}</span></span> : "—"}</Td><Td className="font-semibold">{d.price}</Td>
             </Row>
           ))}
         </DataTable>
@@ -256,8 +238,8 @@ function CarrierDetailPage() {
             </div>
             <Panel title="Latest customer ratings" className="col-span-3 border border-border shadow-none!">
               <Text className="mb-2 text-xs text-muted">Customers rate the company, not the driver. You can see which driver did each trip.</Text>
-              {ratings.length === 0 && <Text className="py-4 text-center text-sm text-muted">No ratings yet.</Text>}
-              {ratings.map((r) => (
+              {ratingsFor(c.company).length === 0 && <Text className="py-4 text-center text-sm text-muted">No ratings yet.</Text>}
+              {ratingsFor(c.company).map((r) => (
                 <div key={r.ref} onClick={() => go(`/deliveries/${r.id}`)} className="flex cursor-pointer items-start gap-3 border-b border-neutral-bg py-3 last:border-0">
                   <div className="flex-1"><TwoLine top={<span>{r.ref} <span className="ml-2 text-warning">{"★".repeat(r.stars)}{"☆".repeat(5 - r.stars)}</span></span>} bottom={`"${r.text}" — ${r.by}, ${r.customer}`} /></div>
                   <Text className="text-xs text-muted">Driver: <b className="text-heading">{r.driver}</b> · Van {r.van}</Text>
@@ -299,8 +281,7 @@ function CarrierDetailPage() {
 
       {tab === "history" && (
         <Timeline items={[
-          ...log,
-          { when: "Today 08:02", who: c.company, text: "Invited Carlos Romero by email to drive van 7310 HJP for EX-24081" },
+          { when: "Today 08:02", who: "AI Helper", text: "Accepted job EX-24081 and assigned Carlos Romero" },
           { when: "28 Nov 2026", who: "Finance", text: "Payout EX-23977 paid (€1,330)", color: "var(--color-success)" },
           { when: c.onboardedOn, who: "ID-check tool", text: "KYC / KYB passed. Carrier activated", color: "var(--color-success)" },
           { when: c.onboardedOn, who: "Albert Flores", text: "Invitation to carrier portal sent from the Pipeline", color: "var(--color-purple)" },
@@ -309,21 +290,13 @@ function CarrierDetailPage() {
       )}
 
       {addDriver && (
-        <Modal title="Invite a driver for a trip" sub="Usually the carrier does this. The EXTRIA team can do it for them if needed." onClose={() => setAddDriver(false)}
-          footer={<><Btn kind="outline" onClick={() => setAddDriver(false)}>Cancel</Btn><Btn icon={<Send size={14} />} onClick={sendInvite}>Send Invite</Btn></>}>
+        <Modal title="Add a driver" sub="The driver gets a text message with the app link when first assigned." onClose={() => setAddDriver(false)}
+          footer={<><Btn kind="outline" onClick={() => setAddDriver(false)}>Cancel</Btn><Btn onClick={() => { setAddDriver(false); show("Driver added. Invite will be sent by SMS.") }}>Add Driver</Btn></>}>
           <div className="flex flex-col gap-3">
-            <div className="grid grid-cols-2 gap-3">
-              <Field label="Van"><select value={inv.van} onChange={(e) => setInv({ ...inv, van: e.target.value })} className={inputCls}><option value="">Choose a van…</option>{c.vans.filter((v) => v.papers !== "Expired").map((v) => <option key={v.plate} value={v.plate}>{v.plate} · {v.type}</option>)}</select></Field>
-              <Field label="Trip"><select value={inv.trip} onChange={(e) => setInv({ ...inv, trip: e.target.value })} className={inputCls}><option value="">{openTrips.length ? "Choose a trip…" : "Next booked trip"}</option>{openTrips.map((d) => <option key={d.id} value={d.ref}>{d.ref} · {d.from} → {d.to}</option>)}</select></Field>
-            </div>
-            <Field label="Driver's full name"><input value={inv.name} onChange={(e) => setInv({ ...inv, name: e.target.value })} className={inputCls} placeholder="e.g. Miguel Torres" list="past-drivers" /></Field>
-            <datalist id="past-drivers">{drivers.filter((d) => d.status === "Logged out").map((d) => <option key={d.name} value={d.name} />)}</datalist>
-            <div className="grid grid-cols-2 gap-3">
-              <Field label="Email"><input value={inv.email} onChange={(e) => setInv({ ...inv, email: e.target.value })} className={inputCls} placeholder="name@email.com" /></Field>
-              <Field label="Mobile (for chat link)"><input value={inv.phone} onChange={(e) => setInv({ ...inv, phone: e.target.value })} className={inputCls} placeholder="+34 6.. ... ..." /></Field>
-            </div>
-            <Field label="Send the invite by"><select value={inv.via} onChange={(e) => setInv({ ...inv, via: e.target.value })} className={inputCls}><option>Email</option><option>WhatsApp chat link</option><option>Email and WhatsApp</option></select></Field>
-            <Text className="rounded-xl bg-surface p-3 text-xs text-muted">The driver opens the link, logs in with a one-time code, adds their phone, picks the app language and checks their licence. Access works only for this trip and ends automatically when the delivery is signed.</Text>
+            <Field label="Full name"><input className={inputCls} placeholder="e.g. Miguel Torres" /></Field>
+            <Field label="Mobile number"><input className={inputCls} placeholder="+34 6.. ... ..." /></Field>
+            <Field label="App language"><select className={inputCls}><option>Spanish</option><option>English</option><option>French</option><option>Romanian</option><option>Italian</option><option>German</option></select></Field>
+            <Field label="Driving licence class"><select className={inputCls}><option>B</option><option>C1</option><option>C</option><option>CE</option></select></Field>
           </div>
         </Modal>
       )}

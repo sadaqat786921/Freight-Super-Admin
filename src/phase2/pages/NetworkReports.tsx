@@ -28,7 +28,7 @@ const defs: Record<ReportKind, Def> = {
     table: { head: ["Route", "Deliveries", "On time", "Problems"], rows: [["Barcelona → Lyon", "64", "97%", "1"], ["Valencia → Milan", "41", "93%", "2"], ["Madrid → Paris", "38", "95%", "1"], ["Seville → Paris", "22", "91%", "2"]] },
   },
   carriers: {
-    metrics: [["Active carriers", "4", "+1", true], ["Avg. report card", "88", "+2", true], ["Offers accepted", "88%", "+4pp", true], ["Avg. driver rating", "4.7", "+0.1", true]],
+    metrics: [["Active carriers", "4", "+1", true], ["Avg. report card", "88", "+2", true], ["Offers accepted", "88%", "+4pp", true], ["Avg. carrier rating", "4.7", "+0.1", true]],
     charts: [
       { title: "Average report card score", type: "line", data: [82, 83, 85, 86, 87, 88], labels: MONTHS, quality: "Good" },
       { title: "Offers accepted (%)", type: "bar", data: [79, 81, 84, 85, 86, 88], labels: MONTHS, fmt: (v) => `${v}%`, quality: "Good" },

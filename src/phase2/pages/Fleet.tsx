@@ -1,12 +1,12 @@
 import { useState } from "react"
 import { useNavigate, useParams } from "react-router"
-import { Ban, FileText, LogOut, MessageSquare, Phone, Play, Send, Star, Truck } from "lucide-react"
+import { Ban, FileText, MessageSquare, Phone, Play, Send, Star, Truck } from "lucide-react"
 import Text from "@/components/ui/Text"
 import {
   AIBox, Bar, Btn, DataTable, DetailShell, Initials, KV, Modal, Panel, Row, Status, SubTitle, Td, Timeline, TwoLine, useToast,
 } from "@/phase2/ui"
 import { LiveMap } from "@/phase2/map"
-import { deliveries, driverOnVan, findDriver, findVan, slug, trackState } from "@/phase2/data"
+import { deliveries, findDriver, findVan, slug, trackState } from "@/phase2/data"
 
 /* ---------------- Driver page ---------------- */
 
@@ -22,7 +22,6 @@ function DriverPage() {
   const [tab, setTab] = useState("overview")
   const [blocked, setBlocked] = useState(false)
   const [confirm, setConfirm] = useState(false)
-  const [access, setAccess] = useState(found?.driver.status || "Logged out")
   const [log, setLog] = useState<{ when: string; who: string; text: string; color?: string }[]>([])
   const [toast, show] = useToast()
 
@@ -36,9 +35,9 @@ function DriverPage() {
   }
   const { driver, carrier } = found
   const trips = deliveries.filter((x) => x.driver === driver.name)
-  const current = trips.find((x) => x.status === "On the Road" || x.status === "Problem")
-  const status = blocked ? "Blocked" : access
   const rated = trips.filter((t) => t.rating)
+  const current = trips.find((x) => x.status === "On the Road" || x.status === "Problem")
+  const status = blocked ? "Blocked" : driver.status
   const add = (text: string) => setLog((l) => [{ when: "Just now", who: "Albert Flores", text, color: "var(--color-purple)" }, ...l])
 
   const tabs: [string, string][] = [
@@ -61,10 +60,9 @@ function DriverPage() {
       actions={
         <>
           <Btn kind="outline" icon={<Phone size={14} />} onClick={() => { add(`Called ${driver.name}`); show(`Calling ${driver.phone}…`) }}>Call</Btn>
-          {access === "Invite sent" && <Btn kind="outline" icon={<Send size={14} />} onClick={() => { add(`Sent the trip invite again to ${driver.email}`); show(`Invite sent again to ${driver.email}`) }}>Resend Invite</Btn>}
-          {access === "Logged out" && !blocked && <Btn kind="outline" icon={<Send size={14} />} onClick={() => { setAccess("Invite sent"); add(`Invited again by email for the next trip on van ${driver.van}`); show(`New trip invite sent to ${driver.email}`) }}>Invite for Next Trip</Btn>}
+          <Btn kind="outline" icon={<Send size={14} />} onClick={() => { add("Re-sent the app invite by SMS"); show("App invite sent again by SMS") }}>Resend App Invite</Btn>
           {blocked ? (
-            <Btn kind="success" icon={<Play size={14} />} onClick={() => { setBlocked(false); add("Unblocked the driver"); show("The carrier can invite this driver again") }}>Unblock</Btn>
+            <Btn kind="success" icon={<Play size={14} />} onClick={() => { setBlocked(false); add("Unblocked the driver"); show("Driver can receive jobs again") }}>Unblock</Btn>
           ) : (
             <Btn kind="danger" icon={<Ban size={14} />} onClick={() => setConfirm(true)}>Block Driver</Btn>
           )}
@@ -78,13 +76,13 @@ function DriverPage() {
             <Text className="mt-1 text-sm text-muted">
               Driver for{" "}
               <button className="font-semibold text-brand hover:underline" onClick={() => go(`/carriers/${carrier.id}`)}>{carrier.company}</button>
-              {" "}· {driver.email} · App in {driver.language}
+              {" "}· {driver.phone} · App in {driver.language}
             </Text>
           </div>
           {[
-            [driver.trips, "Trips with this carrier"],
-            [driver.van, access === "On a trip" ? "Van now" : "Last van"],
-            [driver.lastSeen, "Last seen"],
+            [driver.trips, "Trips"],
+            ["98%", "On time"],
+            ["100%", "Photo proof"],
           ].map(([v, k], i) => (
             <div key={i} className="rounded-xl bg-shade-eff6ff px-5 py-3 text-center">
               <Text className="text-xl font-extrabold text-brand">{v}</Text>
@@ -107,22 +105,17 @@ function DriverPage() {
               </div>
             ) : (
               <Panel title="Now" className="border border-border shadow-none!">
-                <div className="flex items-start gap-3">
-                  <LogOut size={18} className="mt-0.5 shrink-0 text-muted" />
-                  <Text className="text-sm text-muted">{status === "Blocked" ? "Blocked. The carrier cannot invite this driver for new trips." : access === "Invite sent" ? `Invite sent for trip ${driver.trip} on van ${driver.van}. Waiting for the driver to log in.` : `Logged out automatically after trip ${driver.trip}. The carrier must send a new invite for the next trip.`}</Text>
-                </div>
+                <Text className="text-sm text-muted">{status === "Blocked" ? "Blocked. This driver cannot be added to deliveries." : "No delivery right now. The next job appears in the driver app when it is assigned."}</Text>
               </Panel>
             )}
             <Panel title="Details" className="border border-border shadow-none!">
               <KV items={[
-                ["Email", driver.email],
                 ["Mobile", driver.phone],
-                ["App language", `${driver.language} (chosen at login)`],
+                ["App language", driver.language],
                 ["Driving licence", driver.licence],
                 ["Carrier", carrier.company],
-                ["Van login", `${driver.van} · ${access === "On a trip" ? `trip ${driver.trip}` : "closed"}`],
-                ["How they log in", "Invite link by email or chat + one-time code"],
-                ["Access", "One trip only · logged out automatically when delivered"],
+                ["Login", "Phone number + one-time code"],
+                ["Location sharing", "Only during a trip"],
               ]} />
             </Panel>
           </div>
@@ -135,7 +128,7 @@ function DriverPage() {
                 </div>
               ))}
             </Panel>
-            <AIBox title="AI summary">{driver.name.split(" ")[0]} has done {driver.trips} trips for {carrier.company}. Photos and signatures were complete each time. No problems in the last 30 days.</AIBox>
+            <AIBox title="AI summary">Reliable on long cold-chain trips. Customers often mention that {driver.name.split(" ")[0]} calls ahead. No problems in the last 30 days.</AIBox>
             <Btn kind="outline" icon={<MessageSquare size={14} />} onClick={() => current ? go(`/deliveries/${current.id}`) : show("No active Transport Room for this driver")}>Message in Transport Room</Btn>
           </div>
         </div>
@@ -187,16 +180,15 @@ function DriverPage() {
       {tab === "history" && (
         <Timeline items={[
           ...log,
-          ...(access === "Logged out" ? [{ when: driver.lastSeen, who: "System", text: `Trip ${driver.trip} delivered. Logged out automatically and van ${driver.van} access closed`, color: "var(--color-success)" }] : []),
-          ...(access === "On a trip" ? [{ when: "Today 08:02", who: driver.name, text: `Started trip ${driver.trip}. Location sharing on` }] : []),
-          ...(access !== "Invite sent" ? [{ when: "Trip day", who: driver.name, text: `Opened the invite, logged in with a one-time code, picked ${driver.language}` }] : []),
-          { when: "Before the trip", who: carrier.company, text: `Invited by email to drive van ${driver.van} for ${driver.trip}` },
+          { when: "Today 08:02", who: driver.name, text: "Started a trip. Location sharing on" },
+          { when: "11 Sep 2026", who: carrier.company, text: "Added the driver and sent the app invite" },
+          { when: "11 Sep 2026", who: driver.name, text: "Joined with phone code and picked the app language" },
         ]} />
       )}
 
       {confirm && (
-        <Modal title={`Block ${driver.name}?`} sub="The carrier cannot invite this driver for new trips until unblocked. Any open access ends now. The carrier is told." onClose={() => setConfirm(false)}
-          footer={<><Btn kind="outline" onClick={() => setConfirm(false)}>Cancel</Btn><Btn kind="danger" onClick={() => { setBlocked(true); setConfirm(false); if (access !== "Logged out") setAccess("Logged out"); add("Blocked the driver and closed their access"); show("Driver blocked. Saved in History.") }}>Yes, Block</Btn></>}>
+        <Modal title={`Block ${driver.name}?`} sub="The driver will not be added to new deliveries until unblocked. The carrier is told." onClose={() => setConfirm(false)}
+          footer={<><Btn kind="outline" onClick={() => setConfirm(false)}>Cancel</Btn><Btn kind="danger" onClick={() => { setBlocked(true); setConfirm(false); add("Blocked the driver"); show("Driver blocked. Saved in History.") }}>Yes, Block</Btn></>}>
           <Text className="text-sm text-muted">This is saved in the Audit Log with your name.</Text>
         </Modal>
       )}
@@ -229,7 +221,6 @@ function VanPage() {
   const { van, carrier } = found
   const trips = deliveries.filter((x) => x.van === van.plate)
   const current = trips.find((x) => x.status === "On the Road" || x.status === "Problem")
-  const onVan = driverOnVan(carrier, van.plate)
   const tabs: [string, string][] = [["overview", "Overview"], ["trips", "Trips"], ["papers", "Vehicle Papers"]]
 
   return (
@@ -268,13 +259,11 @@ function VanPage() {
                 <LiveMap height={300} state={trackState(current)} progress={current.progress / 100} from={current.from.split(",")[0]} to={current.to.split(",")[0]} />
               </div>
             ) : (
-              <Panel title="Now" className="border border-border shadow-none!"><Text className="text-sm text-muted">{van.papers === "Expired" ? "Blocked until the vehicle papers are renewed. The AI will not offer jobs for this van." : van.status === "Waiting for a driver" ? "Booked for a trip. Waiting for the carrier to invite a driver." : "Parked and free for new jobs. When it is booked, the carrier invites a free driver."}</Text></Panel>
+              <Panel title="Now" className="border border-border shadow-none!"><Text className="text-sm text-muted">{van.papers === "Expired" ? "Blocked until the vehicle papers are renewed. The AI will not offer jobs for this van." : "Parked and free for new jobs."}</Text></Panel>
             )}
           </div>
           <Panel title="Details" className="border border-border shadow-none!">
-            <KV cols={1} items={[["Type", van.type], ["Capacity", van.capacity], ["Branding", van.branded ? "EXTRIA branded · earns €0.04 / km" : "Not branded"], ["Owner", carrier.company],
-              ["Driver login", onVan ? `${onVan.name} · ${onVan.status === "Invite sent" ? "invite sent" : `on trip ${onVan.trip}`}` : "Closed · nobody logged in"]]} />
-            <Text className="mt-3 text-xs text-muted">Each van has its own driver login. A driver can use it for one trip only, then it closes automatically.</Text>
+            <KV cols={1} items={[["Type", van.type], ["Capacity", van.capacity], ["Branding", van.branded ? "EXTRIA branded · earns €0.04 / km" : "Not branded"], ["Owner", carrier.company]]} />
           </Panel>
         </div>
       )}

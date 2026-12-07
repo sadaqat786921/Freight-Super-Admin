@@ -214,7 +214,7 @@ export function CarrierJob() {
               <Field label="Driver">
                 <select value={driver} onChange={(e) => setDriver(e.target.value)} className={inputCls}>
                   <option value="">Choose a driver…</option>
-                  {me.drivers.map((d) => <option key={d.name} value={d.name}>{d.name} · {d.language} · {d.status}</option>)}
+                  {me.drivers.map((d) => <option key={d.name} value={d.name}>{d.name} · {d.language} · ★ {d.rating.toFixed(1)} · {d.status}</option>)}
                 </select>
               </Field>
               <Text className="text-xs text-muted">Not sure yet? You can confirm now and add the driver later from the Transport Room. The EXTRIA team can also add the driver for you.</Text>
@@ -293,7 +293,7 @@ export function CarrierFleet() {
       </Panel>
       <Panel title="Drivers" right={<Btn kind="outline" icon={<Plus size={14} />} onClick={() => setAdd("driver")}>Add Driver</Btn>}>
         <DataTable head={["Driver", "Phone", "App language", "Licence", "Customer rating", "Trips", "Now"]}>
-          {me.drivers.map((d) => <Row key={d.name} onClick={() => go(`/portal/carrier/fleet/driver/${slug(d.name)}`)}><Td><div className="flex items-center gap-3"><Initials name={d.name} square={false} size={30} /><b className="text-heading">{d.name}</b></div></Td><Td>{d.phone}</Td><Td>{d.language}</Td><Td>{d.licence}</Td><Td><span className="inline-flex items-center gap-1 font-semibold"><Star size={13} className="fill-warning text-warning" />{me.rating.toFixed(1)}</span></Td><Td>{d.trips}</Td><Td>{d.status}</Td></Row>)}
+          {me.drivers.map((d) => <Row key={d.name} onClick={() => go(`/portal/carrier/fleet/driver/${slug(d.name)}`)}><Td><div className="flex items-center gap-3"><Initials name={d.name} square={false} size={30} /><b className="text-heading">{d.name}</b></div></Td><Td>{d.phone}</Td><Td>{d.language}</Td><Td>{d.licence}</Td><Td><span className="inline-flex items-center gap-1 font-semibold"><Star size={13} className="fill-warning text-warning" />{d.rating.toFixed(1)}</span></Td><Td>{d.trips}</Td><Td>{d.status}</Td></Row>)}
         </DataTable>
       </Panel>
       {add && (
@@ -428,7 +428,7 @@ export function CarrierFleetItem() {
           {van ? (
             <KV items={[["Type", van.type], ["Capacity", van.capacity], ["Papers", <Status value={van.papers} />], ["Branding", van.branded ? "EXTRIA branded · earns €0.04 / km" : "Not branded"], ["Now", van.status]]} />
           ) : (
-            <KV items={[["Mobile", driver!.phone], ["App language", driver!.language], ["Licence", driver!.licence], ["Customer rating (company)", `★ ${me.rating.toFixed(1)}`], ["Trips", driver!.trips], ["Now", driver!.status]]} />
+            <KV items={[["Mobile", driver!.phone], ["App language", driver!.language], ["Licence", driver!.licence], ["Customer rating", `★ ${driver!.rating.toFixed(1)}`], ["Trips", driver!.trips], ["Now", driver!.status]]} />
           )}
         </Panel>
         <Panel title="Actions">

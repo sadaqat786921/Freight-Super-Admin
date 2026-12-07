@@ -104,23 +104,7 @@ export const customers: Customer[] = [
 /* ---------- Carriers ---------- */
 export type CarrierStatus = "Invited" | "Verifying" | "Active" | "Paused" | "Inactive"
 export interface Van { plate: string; type: string; capacity: string; papers: string; branded: boolean; status: string }
-/** Drivers are invited for one trip at a time. Each van has its own driver login.
- *  When the van is booked, the carrier invites any free driver by email or chat link.
- *  The driver logs in, picks the app language, does the trip, collects signature and photo,
- *  and is logged out automatically when the delivery is done. Next trip = new invite. */
-export type DriverAccess = "On a trip" | "Invite sent" | "Logged out"
-export interface Driver {
-  name: string
-  email: string
-  phone: string
-  language: string
-  licence: string
-  van: string      // van whose driver login they use (current or last trip)
-  trip: string     // current or last trip reference
-  trips: number    // trips done for this carrier
-  status: DriverAccess
-  lastSeen: string
-}
+export interface Driver { name: string; phone: string; language: string; licence: string; rating: number; trips: number; status: string }
 export interface Carrier {
   id: string
   company: string
@@ -154,14 +138,14 @@ export const carriers: Carrier[] = [
     owner: "Lucía Navarro", ownerEmail: "lucia@iberiaexpress.es", dispatcher: "Raúl Campos", score: 94, onTime: 96,
     accept: 91, problems: 2, rating: 4.8, deliveries: 146, onboardedOn: "11 Sep 2026", partner: true, owed: "€6,240",
     vans: [
-      { plate: "4821 KLM", type: "Light Commercial", capacity: "3.5 t", papers: "Valid", branded: true, status: "Waiting for a driver" },
+      { plate: "4821 KLM", type: "Light Commercial", capacity: "3.5 t", papers: "Valid", branded: true, status: "On the Road" },
       { plate: "7310 HJP", type: "Refrigerated van", capacity: "3.5 t · 2–8 °C", papers: "Valid", branded: true, status: "Available" },
       { plate: "1209 GTR", type: "Van", capacity: "1.2 t", papers: "Expiring Soon", branded: false, status: "Available" },
     ],
     drivers: [
-      { name: "Carlos Romero", email: "carlos.romero@gmail.com", phone: "+34 611 204 118", language: "Spanish", licence: "C1 · valid", van: "7310 HJP", trip: "EX-24081", trips: 6, status: "On a trip", lastSeen: "Now" },
-      { name: "Andrei Popa", email: "andrei.popa@yahoo.com", phone: "+34 622 900 413", language: "Romanian", licence: "C1 · valid", van: "4821 KLM", trip: "EX-24078", trips: 3, status: "Logged out", lastSeen: "Fri 14:02" },
-      { name: "Hugo Martín", email: "hugo.martin@outlook.es", phone: "+34 633 118 002", language: "Spanish", licence: "B · valid", van: "1209 GTR", trip: "EX-23977", trips: 1, status: "Logged out", lastSeen: "24 Nov" },
+      { name: "Carlos Romero", phone: "+34 611 204 118", language: "Spanish", licence: "C1 · valid", rating: 4.9, trips: 64, status: "On the Road" },
+      { name: "Andrei Popa", phone: "+34 622 900 413", language: "Romanian", licence: "C1 · valid", rating: 4.7, trips: 51, status: "Available" },
+      { name: "Hugo Martín", phone: "+34 633 118 002", language: "Spanish", licence: "B · valid", rating: 4.6, trips: 31, status: "Off today" },
     ],
   },
   {
@@ -174,8 +158,8 @@ export const carriers: Carrier[] = [
       { plate: "8844 LKD", type: "Box truck", capacity: "7.5 t", papers: "Valid", branded: false, status: "On the Road" },
     ],
     drivers: [
-      { name: "Pau Serra", email: "pau.serra@gmail.com", phone: "+34 644 551 002", language: "Catalan", licence: "C · valid", van: "8844 LKD", trip: "EX-24082", trips: 4, status: "On a trip", lastSeen: "Now" },
-      { name: "Giulia Conti", email: "giulia.conti@libero.it", phone: "+39 340 118 2201", language: "Italian", licence: "C1 · valid", van: "8844 LKD", trip: "EX-23990", trips: 1, status: "Logged out", lastSeen: "26 Nov" },
+      { name: "Pau Serra", phone: "+34 644 551 002", language: "Catalan", licence: "C · valid", rating: 4.7, trips: 48, status: "On the Road" },
+      { name: "Giulia Conti", phone: "+39 340 118 2201", language: "Italian", licence: "C1 · valid", rating: 4.5, trips: 22, status: "Available" },
     ],
   },
   {
@@ -198,7 +182,7 @@ export const carriers: Carrier[] = [
     owner: "Elena Sanz", ownerEmail: "elena@pyreneesfreight.es", score: 71, onTime: 81, accept: 74, problems: 9,
     rating: 4.1, deliveries: 63, onboardedOn: "02 Oct 2026", partner: false, owed: "€1,150",
     vans: [{ plate: "3321 BCX", type: "Van", capacity: "1.5 t", papers: "Expired", branded: false, status: "Blocked" }],
-    drivers: [{ name: "Diego Lara", email: "diego.lara@gmail.com", phone: "+34 655 777 120", language: "Spanish", licence: "B · valid", van: "3321 BCX", trip: "EX-23950", trips: 2, status: "Logged out", lastSeen: "21 Nov" }],
+    drivers: [{ name: "Diego Lara", phone: "+34 655 777 120", language: "Spanish", licence: "B · valid", rating: 4.0, trips: 40, status: "Available" }],
   },
   {
     id: "k6", company: "Lyon Rapide Transport", location: "Lyon, France", area: ["France", "Spain", "Italy"],
@@ -206,9 +190,7 @@ export const carriers: Carrier[] = [
     owner: "Claire Dubois", ownerEmail: "claire@lyonrapide.fr", dispatcher: "Hugo Blanc", score: 90, onTime: 94,
     accept: 89, problems: 3, rating: 4.7, deliveries: 77, onboardedOn: "19 Sep 2026", partner: true, owed: "€2,730",
     vans: [{ plate: "GH-412-PL", type: "Refrigerated van", capacity: "3.5 t · 2–8 °C", papers: "Valid", branded: true, status: "On the Road" }],
-    drivers: [
-      { name: "Luc Martin", email: "luc.martin@orange.fr", phone: "+33 6 12 44 90 01", language: "French", licence: "C1 · valid", van: "GH-412-PL", trip: "EX-24085", trips: 3, status: "On a trip", lastSeen: "10:18" },
-    ],
+    drivers: [{ name: "Luc Martin", phone: "+33 6 12 44 90 01", language: "French", licence: "C1 · valid", rating: 4.8, trips: 39, status: "On the Road" }],
   },
 ]
 
@@ -234,7 +216,7 @@ export interface Delivery {
   docs: { name: string; status: string; note?: string }[]
   risk?: string
   progress: number
-  /** Customer rates the carrier company for the delivery (not the driver). */
+  /** The customer rates the carrier company for the delivery, not the driver. */
   rating?: { stars: number; text: string; by: string }
 }
 
@@ -298,7 +280,7 @@ export const deliveries: Delivery[] = [
   {
     id: "d7", ref: "EX-24086", customerId: "c6", customer: "Barcelona Tech Distribution", from: "Barcelona, ES", to: "Lyon, FR",
     pickup: "Today 13:00", eta: "Today 20:30", goods: "Monitors, 4 pallets", category: "Electronics", weight: "700 kg",
-    status: "Assigned", carrier: "Iberia Express Cargo", van: "4821 KLM", price: "€880", progress: 5,
+    status: "Assigned", carrier: "Iberia Express Cargo", price: "€880", progress: 5,
     docs: [{ name: "Commercial invoice", status: "Passed" }, { name: "Packing list", status: "Passed" }],
   },
   {
@@ -311,14 +293,14 @@ export const deliveries: Delivery[] = [
   {
     id: "d10", ref: "EX-23990", customerId: "c3", customer: "Valencia Fresh Foods", from: "Valencia, ES", to: "Milan, IT",
     pickup: "Tue 25 Nov 05:30", eta: "Wed 26 Nov 09:40", goods: "Oranges, 11 pallets", category: "Food (chilled)", weight: "8,100 kg",
-    status: "Delivered", carrier: "TransEuropa Logistics", driver: "Giulia Conti", van: "8844 LKD", price: "€2,690", progress: 100,
+    status: "Delivered", carrier: "TransEuropa Logistics", driver: "Pau Serra", van: "8844 LKD", price: "€2,690", progress: 100,
     rating: { stars: 4, text: "Good delivery, a little late because of traffic.", by: "Pablo Ortega" },
     docs: [{ name: "Health certificate", status: "Passed" }, { name: "Phytosanitary certificate (fruit & veg)", status: "Passed" }, { name: "CMR waybill", status: "Passed" }],
   },
   {
     id: "d11", ref: "EX-23977", customerId: "c6", customer: "Barcelona Tech Distribution", from: "Barcelona, ES", to: "Toulouse, FR",
     pickup: "Mon 24 Nov 09:00", eta: "Mon 24 Nov 15:05", goods: "Tablets, 5 pallets", category: "Electronics · Lithium batteries", weight: "900 kg",
-    status: "Delivered", carrier: "Iberia Express Cargo", driver: "Hugo Martín", van: "1209 GTR", price: "€1,520", progress: 100,
+    status: "Delivered", carrier: "Iberia Express Cargo", driver: "Carlos Romero", van: "4821 KLM", price: "€1,520", progress: 100,
     rating: { stars: 5, text: "On time and very careful with the boxes.", by: "Sergi Vidal" },
     docs: [{ name: "Lithium battery declaration (UN3481)", status: "Passed" }, { name: "Commercial invoice", status: "Passed" }, { name: "Packing list", status: "Passed" }],
   },
@@ -333,7 +315,7 @@ export const deliveries: Delivery[] = [
 
 /* ---------- AI carrier suggestions ---------- */
 export const carrierSuggestions = [
-  { carrier: "Iberia Express Cargo", score: 94, eta: "Pickup on time", price: "€1,690", reasons: ["Van free 6 km from pickup", "96% on-time on this route", "Van cleared for lithium batteries"], confidence: 92 },
+  { carrier: "Iberia Express Cargo", score: 94, eta: "Pickup on time", price: "€1,690", reasons: ["Van free 6 km from pickup", "96% on-time on this route", "Lithium-battery trained driver"], confidence: 92 },
   { carrier: "Lyon Rapide Transport", score: 90, eta: "Pickup +20 min", price: "€1,740", reasons: ["Return trip to Lyon planned", "Branding Partner", "Strong ratings (4.7)"], confidence: 84 },
   { carrier: "TransEuropa Logistics", score: 88, eta: "Pickup on time", price: "€1,810", reasons: ["Covers Spain–Germany", "Insurance expires in 15 days"], confidence: 71 },
 ]
@@ -354,7 +336,7 @@ export const alerts = [
   { id: "a2", level: "Medium", title: "Arrival time slipping +25 min", delivery: "EX-24081", customer: "Iberia Pharma Labs", evidence: "Heavy traffic near Perpignan. Temperature is fine (4 °C).", suggestion: "Approve the customer update written by the AI.", time: "12:18", status: "Open" },
   { id: "a3", level: "Medium", title: "No carrier accepted yet", delivery: "EX-24083", customer: "Barcelona Tech Distribution", evidence: "Offer sent to TransEuropa 2 h ago. Pickup is tomorrow 09:00.", suggestion: "Send the offer to the next carrier in the AI ranking.", time: "11:05", status: "Open" },
   { id: "a4", level: "Low", title: "Insurance expires in 15 days", delivery: "—", customer: "TransEuropa Logistics", evidence: "Insurance policy ends 15 Dec 2026.", suggestion: "Remind the carrier to upload the new policy.", time: "09:00", status: "Open" },
-  { id: "a5", level: "Low", title: "No driver invited for the trip yet", delivery: "EX-24086", customer: "Barcelona Tech Distribution", evidence: "Pickup at 13:00. Van 4821 KLM is booked, but Iberia Express Cargo has not invited a driver yet.", suggestion: "The AI reminded the carrier. If no driver logs in by 12:00, the EXTRIA team can invite one.", time: "09:45", status: "Open" },
+  { id: "a5", level: "Low", title: "Driver not yet joined the room", delivery: "EX-24086", customer: "Barcelona Tech Distribution", evidence: "Pickup at 13:00. Driver invite sent at 09:30.", suggestion: "The AI sent a reminder. Alert the carrier at 12:00 if still not joined.", time: "09:45", status: "Resolved" },
 ]
 
 /* ---------- Calls ---------- */
@@ -441,12 +423,10 @@ export function findVan(id: string) {
   return null
 }
 
-/** Customer ratings for a carrier company, with the driver who did each trip (carrier and admin see the driver; the customer only rates the company). */
+/** Customer ratings for a carrier company, with the driver who did each trip.
+ *  The customer only rates the company; EXTRIA and the carrier can see the driver. */
 export const ratingsFor = (company: string) =>
-  deliveries.filter((d) => d.carrier === company && d.rating).map((d) => ({ ...d.rating!, ref: d.ref, id: d.id, driver: d.driver || "—", van: d.van || "—", customer: d.customer, when: d.eta }))
-
-/** The driver currently logged in to a van's driver login, if any. */
-export const driverOnVan = (c: Carrier, plate: string) => c.drivers.find((d) => d.van === plate && d.status !== "Logged out")
+  deliveries.filter((d) => d.carrier === company && d.rating).map((d) => ({ ...d.rating!, ref: d.ref, id: d.id, driver: d.driver || "—", van: d.van || "—", customer: d.customer }))
 
 export const allDrivers = carriers.flatMap((c) => c.drivers.map((d) => ({ ...d, carrier: c.company, carrierId: c.id })))
 
@@ -481,7 +461,6 @@ export function tripStops(d: Delivery) {
     return [
       { time: "08:00", label: `Goods collected · ${from}`, done: true },
       { time: "14:02", label: `Delivered at ${to} · signed by Jordi Puig`, done: true },
-      { time: "14:03", label: "Driver logged out automatically · trip closed", done: true },
     ]
   return [
     { time: d.pickup.replace(/^Today /, ""), label: `Goods collected · ${from}`, done: d.progress > 5 },

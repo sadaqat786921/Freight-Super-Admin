@@ -75,9 +75,8 @@ There are 9 presets in `src/mock/Settings.tsx` (`ROLE_PRESETS`). The profile men
 ## Main flows
 1. **Shipper won → customer:** Pipeline Won card → **Invite to Customer Portal** → the customer signs up (password, company details, KYB papers, KYC ID and selfie) → verified → Customers list.
 2. **Provider onboarded → carrier:** Onboarded provider → **Invite to Carrier Portal** → the carrier signs up (KYB, licence, insurance, owner KYC, vans) → active → Carriers list.
-3. **Delivery:** the customer asks for a delivery → the AI finds the goods type and lists the required documents → the AI checks the uploads → price and pay → the AI ranks carriers and the dispatcher sends an offer → the carrier accepts and picks a free van → the carrier invites any free driver for this one trip by email or chat link (or the EXTRIA team does it) → the driver logs in with a one-time code, adds phone and licence, picks the app language → pickup, trip, photo and signature → the driver is logged out automatically and the van login closes → everyone chats in the Transport Room → the customer rates the carrier company (not the driver); the carrier and EXTRIA see which driver did the trip → Finance approves the payout.
+3. **Delivery:** the customer asks for a delivery → the AI finds the goods type and lists the required documents → the AI checks the uploads → price and pay → the AI ranks carriers and the dispatcher sends an offer → the carrier accepts and picks a van and driver (or the EXTRIA team adds the driver) → the driver app runs pickup, trip and proof of delivery → everyone chats in the Transport Room → the customer rates the carrier company, not the driver (EXTRIA and the carrier see which driver did each trip) → Finance approves the payout.
 4. **Problems:** an AI alert shows the evidence and a suggestion → a person approves, or dismisses it (the AI learns) → backup van if needed.
-5. **Drivers are per trip:** each van has its own driver login. Carriers do not keep long-term driver accounts. A driver only has access for the trip they were invited to; for the next trip they need a new invite. Admin screens done; the Carrier portal and the phone apps follow next.
 
 
 Delivery-network screens are in `src/phase2/`. The lead-generation screens are in `src/components/common/` and `src/pages/`. Run with `pnpm install` then `pnpm dev`.
@@ -87,8 +86,8 @@ Delivery-network screens are in `src/phase2/`. The lead-generation screens are i
 |---|---|---|
 | `/today` | `phase2/pages/Today.tsx` | AI morning summary + "needs attention" list |
 | `/customers`, `/customers/:id` | `Customers.tsx`, `CustomerDetail.tsx` | Onboarded customers. Detail tabs: Overview, KYC / KYB, Deliveries, Documents, Invoices, Users, Notes, History |
-| `/carriers`, `/carriers/:id` | `Carriers.tsx`, `CarrierDetail.tsx` | Carriers (All, Verification, Report Cards, Branding Partners). Detail tabs: Overview, KYC / KYB, Vans (with driver login), Users & Trip Drivers, Deliveries, Report Card (customer ratings for the company, with the driver per trip), Payouts, Documents, History |
-| `/deliveries`, `/deliveries/:id` | `Deliveries.tsx`, `DeliveryDetail.tsx` | Deliveries with AI goods category + document check, AI carrier ranking, Transport Room, Invite Driver (one trip), proof of delivery, company rating |
+| `/carriers`, `/carriers/:id` | `Carriers.tsx`, `CarrierDetail.tsx` | Carriers (All, Verification, Report Cards, Branding Partners). Detail tabs: Overview, KYC / KYB, Vans, Users & Drivers, Deliveries, Report Card, Payouts, Documents, History |
+| `/deliveries`, `/deliveries/:id` | `Deliveries.tsx`, `DeliveryDetail.tsx` | Deliveries with AI goods category + document check, AI carrier ranking, Transport Room, Add Driver, proof of delivery |
 | `/alerts` | `Alerts.tsx` | Delay / problem alerts with evidence and AI suggestion |
 | `/calls` | `Calls.tsx` | AI phone calls, summary, transcript |
 | `/support` | `Support.tsx` | Tickets handed over by the AI |
