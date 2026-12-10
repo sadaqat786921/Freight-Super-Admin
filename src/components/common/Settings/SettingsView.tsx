@@ -51,7 +51,7 @@ import type { SettingsSection } from "@/types/navigation"
 import type { User, WizardData, FlowState } from "@/types/Settings"
 import { defaultAccess, genPassword } from "@/utils/Settings"
 import { ROLE_INFO, ROLE_PRESETS } from "@/mock/Settings"
-import { AISettings, Automations, PhaseTwoIntegrations } from "@/phase2/pages/SettingsParts"
+import { AISettings, Automations, DocumentRules, FinancingSettings, PhaseTwoIntegrations } from "@/phase2/pages/SettingsParts"
 import SectionIcon from "@/components/common/Settings/SectionIcon"
 import Toggle from "@/components/ui/Switch"
 import UserAvatar from "@/components/common/Settings/UserAvatar"
@@ -81,6 +81,8 @@ export default function SettingsView({ data }: {} & { data: SettingsData }) {
     users: "settings-users",
     ai: "settings-ai",
     automations: "settings-automations",
+    financing: "settings-financing",
+    documents: "settings-documents",
     integrations: "settings-integrations",
     audit: "settings-audit",
   }
@@ -798,6 +800,8 @@ export default function SettingsView({ data }: {} & { data: SettingsData }) {
         {activeSection === "integrations" && <PhaseTwoIntegrations />}
         {activeSection === "ai" && <AISettings />}
         {activeSection === "automations" && <Automations />}
+        {activeSection === "financing" && <FinancingSettings />}
+        {activeSection === "documents" && <DocumentRules />}
 
         {/* SUPPRESSION */}
         {activeSection === "suppression" && (
@@ -937,6 +941,7 @@ export default function SettingsView({ data }: {} & { data: SettingsData }) {
                 <option>Everyone</option>
                 <option>People</option>
                 <option>AI Helper</option>
+                <option>AI suggested, person changed</option>
               </select>
               <button
                 onClick={() => notify("Audit Log exported: audit_log.xlsx")}
@@ -965,6 +970,10 @@ export default function SettingsView({ data }: {} & { data: SettingsData }) {
                 </thead>
                 <tbody>
                   {[
+                    { ts: "Dec 10, 2026 11:20", user: "Raúl Campos", action: "Changed AI suggestion", detail: "AI suggested Iberia Express Cargo · Raúl chose Lyon Rapide Transport · Reason: customer asked for this carrier", ai: true },
+                    { ts: "Dec 10, 2026 10:48", user: "Elena Ruiz", action: "Changed AI suggestion", detail: "AI suggested backup van 7310 HJP · Elena chose GH-588-KL · Reason: arrives 30 min sooner", ai: true },
+                    { ts: "Dec 10, 2026 09:05", user: "Sofia Marin", action: "Edited AI message", detail: "AI draft to Valencia Fresh Foods · Sofia removed the new arrival time before sending", ai: true },
+                    { ts: "Dec 10, 2026 08:31", user: "David Klein", action: "Financed with Transcash", detail: "AI suggested paying from the EXTRIA balance · David chose Transcash · EX-24078", ai: true },
                     ...auditRows,
                     { ts: "Sep 8, 2026 12:50", user: "AI Helper", action: "Reply classified", detail: "Henrik Sørensen → Interested (96%)" },
                     { ts: "Sep 8, 2026 09:12", user: "AI Helper", action: "Carrier ranked", detail: "EX-24083 · 3 carriers suggested" },
@@ -974,7 +983,7 @@ export default function SettingsView({ data }: {} & { data: SettingsData }) {
                     .filter(
                       (r) =>
                         `${r.user} ${r.action} ${r.detail}`.toLowerCase().includes(auditQuery.toLowerCase()) &&
-                        (auditWho === "Everyone" || (auditWho === "AI Helper") === (r.user === "AI Helper")),
+                        (auditWho === "Everyone" || (auditWho === "AI suggested, person changed" ? "ai" in r && r.ai : (auditWho === "AI Helper") === (r.user === "AI Helper"))),
                     )
                     .map((row, i) => (
                     <tr

@@ -333,9 +333,9 @@ export const deliveries: Delivery[] = [
 
 /* ---------- AI carrier suggestions ---------- */
 export const carrierSuggestions = [
-  { carrier: "Iberia Express Cargo", score: 94, eta: "Pickup on time", price: "€1,690", reasons: ["Van free 6 km from pickup", "96% on-time on this route", "Lithium-battery trained driver"], confidence: 92 },
-  { carrier: "Lyon Rapide Transport", score: 90, eta: "Pickup +20 min", price: "€1,740", reasons: ["Return trip to Lyon planned", "Branding Partner", "Strong ratings (4.7)"], confidence: 84 },
-  { carrier: "TransEuropa Logistics", score: 88, eta: "Pickup on time", price: "€1,810", reasons: ["Covers Spain–Germany", "Insurance expires in 15 days"], confidence: 71 },
+  { carrier: "Iberia Express Cargo", score: 94, eta: "Pickup on time", price: "€1,690", reasons: ["Van free 6 km from pickup", "96% on-time on this route", "Lithium-battery trained driver"], emptyKm: 6, confidence: 92 },
+  { carrier: "Lyon Rapide Transport", score: 90, eta: "Pickup +20 min", price: "€1,740", reasons: ["Return trip to Lyon planned", "Branding Partner", "Strong ratings (4.7)"], emptyKm: 48, confidence: 84 },
+  { carrier: "TransEuropa Logistics", score: 88, eta: "Pickup on time", price: "€1,810", reasons: ["Covers Spain–Germany", "Insurance expires in 15 days"], emptyKm: 112, confidence: 71 },
 ]
 
 /* ---------- Transport Room ---------- */
@@ -350,11 +350,11 @@ export const roomMessages = [
 
 /* ---------- Alerts ---------- */
 export const alerts = [
-  { id: "a1", level: "High", title: "Van stopped for 42 minutes", delivery: "EX-24085", customer: "Valencia Fresh Foods", evidence: "GPS shows no movement near Narbonne since 10:18. Driver not answering messages.", suggestion: "Call the driver. If no answer in 10 min, the AI suggests backup van from Lyon Rapide (35 km away).", time: "10:42", status: "Open" },
-  { id: "a2", level: "Medium", title: "Arrival time slipping +25 min", delivery: "EX-24081", customer: "Iberia Pharma Labs", evidence: "Heavy traffic near Perpignan. Temperature is fine (4 °C).", suggestion: "Approve the customer update written by the AI.", time: "12:18", status: "Open" },
-  { id: "a3", level: "Medium", title: "No carrier accepted yet", delivery: "EX-24083", customer: "Barcelona Tech Distribution", evidence: "Offer sent to TransEuropa 2 h ago. Pickup is tomorrow 09:00.", suggestion: "Send the offer to the next carrier in the AI ranking.", time: "11:05", status: "Open" },
-  { id: "a4", level: "Low", title: "Insurance expires in 15 days", delivery: "—", customer: "TransEuropa Logistics", evidence: "Insurance policy ends 15 Dec 2026.", suggestion: "Remind the carrier to upload the new policy.", time: "09:00", status: "Open" },
-  { id: "a5", level: "Low", title: "Driver not yet joined the room", delivery: "EX-24086", customer: "Barcelona Tech Distribution", evidence: "Pickup at 13:00. Driver invite sent at 09:30.", suggestion: "The AI sent a reminder. Alert the carrier at 12:00 if still not joined.", time: "09:45", status: "Resolved" },
+  { id: "a1", level: "High", title: "Van stopped for 42 minutes", delivery: "EX-24085", customer: "Valencia Fresh Foods", evidence: "GPS shows no movement near Narbonne since 10:18. Driver not answering messages.", suggestion: "Call the driver. If no answer in 10 min, the AI suggests backup van from Lyon Rapide (35 km away).", time: "10:42", status: "Open", owner: "Raúl Campos", openMin: 24, draft: { to: "Valencia Fresh Foods (customer)", text: "Hello, your strawberries (EX-24085) are delayed. The van has stopped near Narbonne and we are arranging a backup van. We will send the new arrival time within 30 minutes." } },
+  { id: "a2", level: "Medium", title: "Arrival time slipping +25 min", delivery: "EX-24081", customer: "Iberia Pharma Labs", evidence: "Heavy traffic near Perpignan. Temperature is fine (4 °C).", suggestion: "Approve the customer update written by the AI.", time: "12:18", status: "Open", owner: "Elena Ruiz", openMin: 9, draft: { to: "Iberia Pharma Labs (customer)", text: "Hello Laura, your delivery EX-24081 is running about 25 minutes late because of traffic near Perpignan. The temperature is fine at 4 °C. New arrival: 16:05." } },
+  { id: "a3", level: "Medium", title: "No carrier accepted yet", delivery: "EX-24083", customer: "Barcelona Tech Distribution", evidence: "Offer sent to TransEuropa 2 h ago. Pickup is tomorrow 09:00.", suggestion: "Send the offer to the next carrier in the AI ranking.", time: "11:05", status: "Open", owner: "Raúl Campos", openMin: 41, draft: { to: "Lyon Rapide Transport (carrier)", text: "Hello, we have a job Barcelona → Munich, 6 pallets of laptops, pickup tomorrow 09:00. Can you take it? Price €1,740." } },
+  { id: "a4", level: "Low", title: "Insurance expires in 15 days", delivery: "—", customer: "TransEuropa Logistics", evidence: "Insurance policy ends 15 Dec 2026.", suggestion: "Remind the carrier to upload the new policy.", time: "09:00", status: "Open", owner: "", openMin: 180, draft: { to: "TransEuropa Logistics (carrier)", text: "Hello, your insurance policy ends on 15 Dec 2026. Please upload the new policy in the carrier portal so we can keep sending you jobs." } },
+  { id: "a5", level: "Low", title: "Driver not yet joined the room", delivery: "EX-24086", customer: "Barcelona Tech Distribution", evidence: "Pickup at 13:00. Driver invite sent at 09:30.", suggestion: "The AI sent a reminder. Alert the carrier at 12:00 if still not joined.", time: "09:45", status: "Resolved", owner: "Sofia Marin", openMin: 0, draft: { to: "Iberia Express Cargo (carrier)", text: "Reminder: the driver for EX-24086 has not joined the Transport Room yet. Pickup is at 13:00." } },
 ]
 
 /* ---------- Calls ---------- */
@@ -519,3 +519,36 @@ export function tripStops(d: Delivery) {
     { time: d.eta.replace(/^(Today|Tomorrow) /, ""), label: `Arrival at ${to}`, done: false },
   ]
 }
+
+/* ---------- Email orders (AI reads customer emails and makes a draft delivery) ---------- */
+export const emailOrders = [
+  { id: "e1", from: "Laura Méndez", email: "l.mendez@iberiapharma.es", customerId: "c1", customer: "Iberia Pharma Labs", subject: "Transport: 4 pallets Barcelona → Lyon on Friday", received: "Today 08:12", status: "Ready to Check", confidence: 92,
+    body: "Hi team, please collect 4 pallets of medical devices from our Barcelona warehouse on Friday at 8:00 and deliver to our Lyon partner before 18:00. Invoice and packing list attached. Usual payment terms. Thanks, Laura",
+    attachments: ["Commercial invoice.pdf", "Packing list.xlsx"],
+    fields: [["Pickup", "Carrier de la Indústria 88, Barcelona", "high"], ["Drop-off", "Lyon partner (address from last delivery)", "medium"], ["Goods", "Medical devices · 4 pallets", "high"], ["Weight", "620 kg (from the packing list)", "high"], ["Pickup time", "Friday 08:00", "high"], ["Deliver by", "Friday 18:00", "high"], ["Customer pays", "30 days (usual terms)", "high"], ["Pallet size", "Not found", "low"]] as [string, string, "high" | "medium" | "low"][] },
+  { id: "e2", from: "Pablo Ortega", email: "p.ortega@valenciafresh.es", customerId: "c3", customer: "Valencia Fresh Foods", subject: "Same as last week please", received: "Today 07:40", status: "Missing Info", confidence: 81, repeatOf: "EX-23990",
+    body: "Hola, same delivery as last week to Milan, 11 pallets oranges, pickup Thursday early. Gracias.",
+    attachments: [],
+    fields: [["Pickup", "Valencia packing house (from EX-23990)", "high"], ["Drop-off", "Milan, IT (from EX-23990)", "high"], ["Goods", "Oranges · 11 pallets", "high"], ["Pickup time", "Thursday early — exact time missing", "low"], ["Temperature", "Not given (last time 4–8 °C)", "low"], ["Customer pays", "60 days (usual terms)", "high"]] as [string, string, "high" | "medium" | "low"][] },
+  { id: "e3", from: "Rocío Molina", email: "r.molina@andaluciaolive.es", customerId: "c7", customer: "Andalucía Olive Co.", subject: "Paris order — olive oil 10 pallets", received: "Yesterday 17:05", status: "Possible Duplicate", confidence: 88, duplicateOf: "EX-24084",
+    body: "Please confirm the Paris delivery for Wednesday, 10 pallets of olive oil tins. New health certificate attached.",
+    attachments: ["Health certificate 2027.pdf"],
+    fields: [["Pickup", "Seville, ES", "high"], ["Drop-off", "Paris, FR", "high"], ["Goods", "Olive oil tins · 10 pallets", "high"], ["Pickup time", "Wednesday 07:00", "medium"], ["Customer pays", "30 days (usual terms)", "high"]] as [string, string, "high" | "medium" | "low"][] },
+  { id: "e4", from: "Marta Gil", email: "compras@gilmuebles.es", customerId: "", customer: "Gil Muebles (not a customer yet)", subject: "Price for furniture to Bordeaux?", received: "Yesterday 12:30", status: "Not a Customer", confidence: 74,
+    body: "Hello, we need a price to send 6 pallets of furniture from Zaragoza to Bordeaux next week. Who can help?",
+    attachments: [],
+    fields: [["Pickup", "Zaragoza, ES", "high"], ["Drop-off", "Bordeaux, FR", "high"], ["Goods", "Furniture · 6 pallets", "high"], ["Pickup time", "Next week", "low"]] as [string, string, "high" | "medium" | "low"][] },
+]
+
+/* ---------- Site information (Location Intelligence) ---------- */
+export const sites = [
+  { id: "s1", name: "Iberia Pharma Labs · Barcelona warehouse", owner: "Iberia Pharma Labs", kind: "Pickup", status: "Approved", checked: "3 days ago by Carlos Romero",
+    postal: "Carrer de la Indústria 88, 08025 Barcelona", entrance: "Gate 4 on Carrer de Pallars 12 (side street)", checkin: "Show the delivery number at the security booth", hours: "Mon–Fri 07:00–15:00", parking: "Truck bay 2. No stopping on the main street", safety: "Hi-vis vest required",
+    notes: [{ id: "n1", by: "Carlos Romero", when: "Today 08:05", field: "Check-in", text: "Security now asks for the driver’s ID as well.", photo: true }] },
+  { id: "s2", name: "Lyon Distribution Centre", owner: "Customer drop-off", kind: "Drop-off", status: "Needs Review", checked: "5 weeks ago by Luc Martin",
+    postal: "12 Rue de l’Industrie, 69007 Lyon", entrance: "Back entrance, Rue Pré-Gaudry", checkin: "Ring the bell at dock 3", hours: "Mon–Sat 06:00–14:00", parking: "Wait in the lay-by, not on the road", safety: "Safety shoes required",
+    notes: [{ id: "n2", by: "Luc Martin", when: "Yesterday 13:20", field: "Goods entrance", text: "Back entrance is closed for works. Use the front gate on Rue de l’Industrie until January.", photo: true }, { id: "n3", by: "Andrei Popa", when: "2 days ago", field: "Opening hours", text: "Closes at 13:00 on Saturdays.", photo: false }] },
+  { id: "s3", name: "Valencia Fresh Foods · Packing house", owner: "Valencia Fresh Foods", kind: "Pickup", status: "Out of Date", checked: "8 months ago by Pau Serra",
+    postal: "Camí de Vera 4, 46022 Valencia", entrance: "Main gate", checkin: "Office at the left of the gate", hours: "Mon–Fri 05:00–13:00", parking: "Inside the yard", safety: "No special rules",
+    notes: [] },
+]

@@ -4,10 +4,12 @@ import useReportsData from "@/hooks/useReportsData"
 import { useAppSelector } from "@/hooks/store"
 import NetworkReports, { type ReportKind } from "@/phase2/pages/NetworkReports"
 import cn from "@/utils/cn"
+import FounderReport from "@/phase2/pages/FounderReport"
 
-type Kind = "sales" | ReportKind
+type Kind = "founder" | "sales" | ReportKind
 
 const ALL: [Kind, string][] = [
+  ["founder", "Founder Overview"],
   ["sales", "Sales"],
   ["deliveries", "Deliveries"],
   ["carriers", "Carriers"],
@@ -17,6 +19,7 @@ const ALL: [Kind, string][] = [
 
 /** Which report tabs each role sees (see Settings › Users & Roles). */
 const BY_ROLE: Record<string, Kind[]> = {
+  "Data Analyst": ["sales", "deliveries", "carriers", "money", "ai"],
   Finance: ["money"],
   "AI Admin": ["ai"],
   "Operations Manager": ["deliveries", "carriers", "money", "ai"],
@@ -43,7 +46,9 @@ export default function Reports() {
           </button>
         ))}
       </div>
-      {kind === "sales" ? (
+      {kind === "founder" ? (
+        <div className="pt-4"><FounderReport /></div>
+      ) : kind === "sales" ? (
         <ReportsView data={data} />
       ) : (
         <div className="pt-4">

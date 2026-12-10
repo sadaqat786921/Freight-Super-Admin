@@ -164,6 +164,14 @@ function CustomerDetailPage() {
                     ? "The company registration document is older than 3 months and the address does not match the tax record. Ask the customer for a recent extract."
                     : "All company and person checks passed automatically. No action needed."}
               </AIBox>
+              <div className="rounded-2xl border border-border p-5">
+                <div className="mb-3 flex items-center justify-between"><Text className="font-bold text-heading">Verification provider results</Text><Text className="text-xs text-muted">Checked 2 days ago · Next check in 12 months</Text></div>
+                <div className="grid grid-cols-4 gap-3">
+                  {[["Company owners (UBO)", "2 owners found · match the papers", "Passed"], ["Sanctions lists", "No matches (EU, UN, OFAC)", "Passed"], ["Politically exposed (PEP)", "No matches", "Passed"], ["Bank account owner", "Account name matches the company", "Passed"]].map(([k, v, st]) => (
+                    <div key={k} className="rounded-xl bg-surface p-3"><div className="mb-1 flex items-center justify-between gap-2"><Text className="text-xs font-bold text-heading">{k}</Text><Status value={st} /></div><Text className="text-xs text-muted">{v}</Text></div>
+                  ))}
+                </div>
+              </div>
               <div className="grid grid-cols-2 gap-5">
                 <div>
                   <SubTitle right={<Status value={c.kyb} />}>Company check (KYB)</SubTitle>

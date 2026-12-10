@@ -1,7 +1,9 @@
 import { useState } from "react"
 import { OctagonX, Play, ShieldCheck, CreditCard, Calculator, MapPin, Phone, Languages } from "lucide-react"
 import Text from "@/components/ui/Text"
-import { AIBox, Bar, Btn, DataTable, Modal, Row, Status, Td, Toggle, TwoLine, useToast } from "@/phase2/ui"
+import { AIBox, Bar, Btn, DataTable, Field, Modal, Row, Status, Td, Toggle, TwoLine, inputCls, useToast } from "@/phase2/ui"
+import { docRules } from "@/phase2/data"
+import { financeStore } from "@/phase2/store"
 import cn from "@/utils/cn"
 
 function Head({ title, sub, right }: { title: string; sub: string; right?: React.ReactNode }) {
@@ -26,8 +28,34 @@ const aiJobs = [
   { job: "Customer answers", model: "Support assistant", version: "v1.6 draft", accuracy: 89, cost: "€0.02", status: "Draft", level: "Hand over if unsure" },
 ]
 
+const helpers = [
+  ["Sales & Lead-Gen", "Finds leads, scores them, writes first emails", 31],
+  ["Dispatcher", "Ranks carriers, writes offers, watches live trips", 22],
+  ["Operations Manager", "Morning summary, exceptions, recovery cases", 9],
+  ["Support", "Answers customers, hands over when unsure", 18],
+  ["Finance", "Matches payments, prepares payouts, flags bank changes", 6],
+  ["Customer", "Books deliveries by chat or email, tracks them", 7],
+  ["Carrier", "Explains jobs, reminds about documents and payouts", 4],
+  ["Driver", "Gives site info, translates, checks proof photos", 2],
+  ["Founder", "Weekly business summary in plain words", 1],
+] as const
+
+const mayDo: [string, string, string][] = [
+  ["Write messages to customers", "A person approves", "Automatic for simple updates"],
+  ["Send a job offer to a carrier", "A person approves", "Never automatic"],
+  ["Change a delivery time", "A person approves", "Never automatic"],
+  ["Give a refund or credit note", "Never", "Never — Finance only"],
+  ["Read and check documents", "Automatic", "A person checks anything unsure"],
+  ["Turn on a new carrier", "Never", "Never — a person checks KYC/KYB"],
+  ["Delete any record", "Never", "Never"],
+]
+
 export function AISettings() {
   const [test, setTest] = useState<string | null>(null)
+  const [aiTab, setAiTab] = useState("jobs")
+  const [limits, setLimits] = useState({ month: "1500", day: "80", alert: "80" })
+  const [fallback, setFallback] = useState(true)
+  const [paused, setPaused] = useState<string[]>([])
   const [ran, setRan] = useState(false)
   const [instr, setInstr] = useState("Answer in the customer's language. Never promise a price or a new time. If unsure, hand over to Support.")
   const [jobs, setJobs] = useState(aiJobs)
@@ -44,7 +72,62 @@ export function AISettings() {
           </div>
         ))}
       </div>
-      <DataTable head={["AI job", "Version", "Accuracy", "Cost each", "How much it may do", "Status", ""]}>
+      <div className="flex gap-2 border-b border-border">
+        {[["jobs", "AI Jobs"], ["helpers", "Helpers by Role"], ["rules", "What the AI May Do"], ["usage", "Usage & Cost"], ["fallback", "If the AI Is Down"]].map(([k, l]) => (
+          <button key={k} onClick={() => setAiTab(k)} className={cn("-mb-px border-b-2 px-3 py-2 text-sm font-semibold", aiTab === k ? "border-brand text-brand" : "border-transparent text-muted hover:text-heading")}>{l}</button>
+        ))}
+      </div>
+      {aiTab === "helpers" && (
+        <DataTable head={["Helper for", "What it does", "Uses today", "Status", ""]}>
+          {helpers.map(([r, d, n]) => (
+            <Row key={r}><Td><b className="text-heading">{r}</b></Td><Td><span className="text-sm text-body">{d}</span></Td><Td>{n * 7}</Td><Td><Status value={paused.includes(r) ? "Paused" : "Live"} /></Td>
+              <Td><Toggle on={!paused.includes(r)} onChange={() => { const p = paused.includes(r); setPaused(p ? paused.filter((x) => x !== r) : [...paused, r]); show(p ? `${r} helper is back on.` : `${r} helper paused. People do this work by hand. Saved in the Audit Log.`) }} /></Td></Row>
+          ))}
+        </DataTable>
+      )}
+      {aiTab === "rules" && (
+        <div className="flex flex-col gap-4">
+          <DataTable head={["Action", "Today", "Most it can ever do"]}>
+            {mayDo.map(([a, now, max]) => (
+              <Row key={a}><Td><b className="text-heading">{a}</b></Td>
+                <Td>{now === "Never" ? <Status value="Never" /> : <select defaultValue={now} onChange={(e) => show(`${a}: now “${e.target.value}”. Saved in the Audit Log.`)} className="h-8 rounded-lg border border-border bg-white px-2 text-xs font-semibold text-body"><option>A person approves</option><option>Automatic</option></select>}</Td>
+                <Td><span className="text-sm text-muted">{max}</span></Td></Row>
+            ))}
+          </DataTable>
+          <AIBox title="Rules that cannot be switched off">No prices, no refunds, no carrier turned on, no records deleted, no signed contract changed. These are fixed and checked in every AI answer.</AIBox>
+        </div>
+      )}
+      {aiTab === "usage" && (
+        <div className="grid grid-cols-3 gap-5">
+          <div className="col-span-2 flex flex-col gap-3 rounded-2xl border border-border bg-white p-5">
+            <Text className="font-bold text-heading">Cost by helper this month</Text>
+            {[["Sales & Lead-Gen", 214], ["Dispatcher", 148], ["Support", 121], ["Phone calls", 83], ["Other", 46]].map(([k, v]) => (
+              <div key={k as string}><div className="mb-1 flex justify-between text-sm"><span className="text-heading">{k}</span><b>€{v}</b></div><div className="h-2 rounded-full bg-neutral-bg"><div className="h-full rounded-full bg-brand" style={{ width: `${((v as number) / 214) * 100}%` }} /></div></div>
+            ))}
+          </div>
+          <div className="flex flex-col gap-3 rounded-2xl border border-border bg-white p-5">
+            <Text className="font-bold text-heading">Limits</Text>
+            <Field label="Monthly limit (€)"><input className={inputCls} value={limits.month} onChange={(e) => setLimits({ ...limits, month: e.target.value.replace(/[^0-9]/g, "") })} /></Field>
+            <Field label="Daily limit (€)"><input className={inputCls} value={limits.day} onChange={(e) => setLimits({ ...limits, day: e.target.value.replace(/[^0-9]/g, "") })} /></Field>
+            <Field label="Warn me at (% of limit)"><input className={inputCls} value={limits.alert} onChange={(e) => setLimits({ ...limits, alert: e.target.value.replace(/[^0-9]/g, "") })} /></Field>
+            <Text className="text-xs text-muted">At the limit, the AI only suggests. It stops doing anything by itself until next month or until you raise the limit.</Text>
+            <Btn onClick={() => show("Limits saved. Saved in the Audit Log.")}>Save Limits</Btn>
+          </div>
+        </div>
+      )}
+      {aiTab === "fallback" && (
+        <div className="flex flex-col gap-4 rounded-2xl border border-border bg-white p-5">
+          <div className="flex items-center justify-between"><TwoLine top="Switch to manual mode when the AI is down" bottom="Checked every minute. People get a banner and all work goes to them." /><Toggle on={fallback} onChange={() => { setFallback(!fallback); show(fallback ? "Manual switch turned off" : "Manual switch turned on") }} /></div>
+          <div className="grid grid-cols-3 gap-3">
+            {[["Carrier ranking", "Dispatcher picks from the carrier list"], ["Document check", "Documents go to Operations to check by eye"], ["Customer chat and calls", "Go straight to Support"]].map(([k, v]) => (
+              <div key={k} className="rounded-xl bg-surface p-4"><Text className="text-sm font-bold text-heading">{k}</Text><Text className="mt-1 text-xs text-muted">{v}</Text></div>
+            ))}
+          </div>
+          <div className="flex items-center gap-3 rounded-xl bg-success-bg px-4 py-3 text-sm text-shade-15803d"><ShieldCheck size={16} /> AI working normally · last problem 12 days ago (8 minutes)</div>
+          <div><Btn kind="outline" onClick={() => show("Test done: banner shown and work sent to people. Switched back.")}>Test Manual Mode</Btn></div>
+        </div>
+      )}
+      {aiTab === "jobs" && <DataTable head={["AI job", "Version", "Accuracy", "Cost each", "How much it may do", "Status", ""]}>
         {jobs.map((a) => (
           <Row key={a.job}>
             <Td><TwoLine top={a.job} bottom={a.model} /></Td>
@@ -60,7 +143,7 @@ export function AISettings() {
             <Td>{a.status === "Draft" ? <Btn kind="soft" icon={<Play size={13} />} onClick={() => { setRan(false); setTest(a.job) }}>Edit & Test</Btn> : <span className="flex gap-1.5 whitespace-nowrap"><Btn kind="soft" onClick={() => { setJobs(jobs.map((j) => (j.job === a.job ? { ...j, status: "Draft", version: `${j.version.split(" ")[0]} + draft` } : j))); show(`Draft created for ${a.job}. The live version keeps running.`) }}>New Draft</Btn><Btn kind="outline" onClick={() => show(`${a.job} rolled back to the previous version. Saved in History.`)}>Roll Back</Btn></span>}</Td>
           </Row>
         ))}
-      </DataTable>
+      </DataTable>}
       <AIBox title="Safety rules (always on)">The AI never sets prices, never picks a carrier against your rules, never closes a serious problem, never gives large refunds, never turns on an unchecked carrier, never changes a signed contract and never deletes records.</AIBox>
       {test && (
         <Modal title={`Draft: ${test}`} sub="Edit the instructions, then test against 200 saved real examples before going live" width={600} onClose={() => setTest(null)}
@@ -168,6 +251,80 @@ export function PhaseTwoIntegrations() {
           {t.status === "Connected" ? <Status value="Healthy" /> : <Btn kind="soft" onClick={() => show("Provider list opened")}>Choose Provider</Btn>}
         </div>
       ))}
+      {toast}
+    </div>
+  )
+}
+
+/* ---------------- Payments & Financing ---------------- */
+export function FinancingSettings() {
+  const fin = financeStore.use()
+  const [toast, show] = useToast()
+  const [fee, setFee] = useState(String(fin.extriaFee))
+  const [terms, setTerms] = useState({ d0: true, d30: true, d60: true })
+  return (
+    <div className="flex flex-col gap-5">
+      <Head title="Payments & Financing" sub="Payment terms for customers, early pay for carriers, and how EXTRIA pays early: from its own balance or with Transcash." />
+      <div className="grid grid-cols-2 gap-5">
+        <div className="flex flex-col gap-3 rounded-2xl border border-border bg-white p-5">
+          <Text className="font-bold text-heading">Customer payment terms</Text>
+          {([["d0", "Pay on delivery"], ["d30", "Pay in 30 days"], ["d60", "Pay in 60 days"]] as const).map(([k, l]) => (
+            <div key={k} className="flex items-center justify-between rounded-lg bg-surface px-3 py-2.5"><span className="text-sm font-semibold text-heading">{l}</span><Toggle on={terms[k]} onChange={() => setTerms({ ...terms, [k]: !terms[k] })} /></div>
+          ))}
+          <Text className="text-xs text-muted">Each customer can be limited further on their own page (Payment terms).</Text>
+        </div>
+        <div className="flex flex-col gap-3 rounded-2xl border border-border bg-white p-5">
+          <Text className="font-bold text-heading">Carrier early pay</Text>
+          <Field label="EXTRIA early-pay fee (%)"><input className={inputCls} value={fee} onChange={(e) => setFee(e.target.value.replace(/[^0-9.]/g, ""))} /></Field>
+          <Text className="text-xs text-muted">Kept by EXTRIA when it pays from its own balance. With Transcash, the fee is the one in their offer.</Text>
+          <div className="flex items-center justify-between rounded-lg bg-surface px-3 py-2.5"><TwoLine top="Auto rule" bottom={`Send payouts over €${fin.autoRuleMin.toLocaleString()} to Transcash`} /><Toggle on={fin.autoRule} onChange={() => financeStore.set((f) => ({ ...f, autoRule: !f.autoRule }))} /></div>
+          <Btn onClick={() => { financeStore.set((f) => ({ ...f, extriaFee: Number(fee) || f.extriaFee })); show("Saved. Saved in the Audit Log.") }}>Save</Btn>
+        </div>
+      </div>
+      <div className="flex items-center gap-4 rounded-2xl border border-border bg-white p-5">
+        <CreditCard size={22} className="text-brand" />
+        <div className="flex-1"><TwoLine top="Transcash" bottom="Invoice financing: Transcash pays the carrier early and is repaid when the customer pays" /></div>
+        <Text className="text-sm text-muted">EXTRIA balance: €{fin.extriaBalance.toLocaleString()}</Text>
+        <Status value={fin.transcash} />
+      </div>
+      <AIBox title="Who decides">Finance decides for each payout: pay from the EXTRIA balance or finance with Transcash. The AI only suggests, based on the balance and the customer’s payment history.</AIBox>
+      {toast}
+    </div>
+  )
+}
+
+/* ---------------- Document Rules ---------------- */
+export function DocumentRules() {
+  const [rules, setRules] = useState(Object.entries(docRules).map(([k, v]) => ({ cat: k, docs: v as string[] })))
+  const [edit, setEdit] = useState<{ cat: string; text: string; isNew?: boolean } | null>(null)
+  const [toast, show] = useToast()
+  return (
+    <div className="flex flex-col gap-5">
+      <Head title="Document Rules" sub="For each type of goods, which documents the customer must upload. The AI reads the goods description, picks the type and asks for these." right={<Btn onClick={() => setEdit({ cat: "", text: "", isNew: true })}>Add Goods Type</Btn>} />
+      <DataTable head={["Goods type", "Documents needed", ""]}>
+        {rules.map((r) => (
+          <Row key={r.cat}>
+            <Td><b className="text-heading">{r.cat}</b></Td>
+            <Td><div className="flex flex-wrap gap-1.5">{r.docs.map((d) => <span key={d} className="rounded-full bg-neutral-bg px-2.5 py-0.5 text-xs text-body">{d}</span>)}</div></Td>
+            <Td><Btn kind="outline" onClick={() => setEdit({ cat: r.cat, text: r.docs.join("\n") })}>Edit</Btn></Td>
+          </Row>
+        ))}
+      </DataTable>
+      <AIBox title="When the AI is not sure">If the goods type is not clear, the request goes to Operations to choose the type by hand. Nothing goes to a carrier until the documents pass.</AIBox>
+      {edit && (
+        <Modal title={edit.cat ? `Edit: ${edit.cat}` : "New goods type"} onClose={() => setEdit(null)}
+          footer={<><Btn kind="outline" onClick={() => setEdit(null)}>Cancel</Btn><Btn disabled={!edit.text.trim() || !edit.cat.trim()} onClick={() => {
+            const docs = edit.text.split("\n").map((x) => x.trim()).filter(Boolean)
+            const name = edit.cat || "New goods type"
+            setRules(rules.some((r) => r.cat === name) ? rules.map((r) => (r.cat === name ? { ...r, docs } : r)) : [...rules, { cat: name, docs }])
+            setEdit(null); show("Saved. New requests use this rule. Saved in the Audit Log.")
+          }}>Save</Btn></>}>
+          <div className="flex flex-col gap-3">
+            {edit.isNew && <Field label="Goods type"><input className={inputCls} value={edit.cat} onChange={(e) => setEdit({ ...edit, cat: e.target.value })} /></Field>}
+            <Field label="Documents (one per line)"><textarea className={inputCls + " h-32 py-2"} value={edit.text} onChange={(e) => setEdit({ ...edit, text: e.target.value })} /></Field>
+          </div>
+        </Modal>
+      )}
       {toast}
     </div>
   )

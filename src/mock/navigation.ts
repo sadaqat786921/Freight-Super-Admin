@@ -14,6 +14,8 @@ import {
   Wallet,
   ChartNoAxesColumn,
   Settings,
+  MailOpen,
+  MapPinned,
 } from "lucide-react"
 import type { LucideIcon } from "lucide-react"
 export interface NavItem { id: string; label: string; icon: LucideIcon }
@@ -45,9 +47,11 @@ export const navGroups: { label: string; items: NavItem[] }[] = [
     label: "OPERATIONS",
     items: [
       { id: "deliveries", label: "Deliveries", icon: Package },
+      { id: "email-orders", label: "Email Orders", icon: MailOpen },
       { id: "alerts", label: "Alerts", icon: BellRing },
       { id: "calls", label: "Calls", icon: PhoneCall },
       { id: "support", label: "Support", icon: LifeBuoy },
+      { id: "sites", label: "Site Information", icon: MapPinned },
     ],
   },
   {
@@ -60,4 +64,4 @@ export const navGroups: { label: string; items: NavItem[] }[] = [
   },
 ] 
 export const navItems: NavItem[] = navGroups.flatMap((g) => g.items)
-export const navBadges: Record<string, number> = { messages: 3, alerts: 4, support: 3 }
+export const navBadges: Record<string, number> = { messages: 3, alerts: 4, support: 3, "email-orders": 4 }

@@ -76,7 +76,9 @@ There are 9 presets in `src/mock/Settings.tsx` (`ROLE_PRESETS`). The profile men
 1. **Shipper won → customer:** Pipeline Won card → **Invite to Customer Portal** → the customer signs up (password, company details, KYB papers, KYC ID and selfie) → verified → Customers list.
 2. **Provider onboarded → carrier:** Onboarded provider → **Invite to Carrier Portal** → the carrier signs up (KYB, licence, insurance, owner KYC, vans) → active → Carriers list.
 3. **Delivery:** the customer asks for a delivery → the AI finds the goods type and lists the required documents → the AI checks the uploads → price and pay → the AI ranks carriers and the dispatcher sends an offer → the carrier accepts and picks a van and driver (or the EXTRIA team adds the driver) → the driver app runs pickup, trip and proof of delivery → everyone chats in the Transport Room → the customer rates the carrier company, not the driver (EXTRIA and the carrier see which driver did each trip) → Finance approves the payout.
-4. **Problems:** an AI alert shows the evidence and a suggestion → a person approves, or dismisses it (the AI learns) → backup van if needed.
+4. **Problems:** an AI alert shows the evidence, an owner, a timer and an AI-written message → a person approves, or dismisses it (the AI learns) → a Recovery Case on the delivery (steps, backup vans, timeline).
+5. **Payment and early pay:** when booking, the customer picks pay on delivery or pay later (30 / 60 days) → after delivery the carrier picks **Pay me now** (fee) or **Wait** (full amount on the due date) → if the customer already paid, the carrier is paid with no fee → otherwise Finance chooses **Pay from EXTRIA balance** (EXTRIA keeps the fee) or **Finance with Transcash** (Transcash pays the carrier, keeps the fee, and is repaid when the customer pays). Every step is saved in History.
+6. **Email orders:** a customer emails a request → the AI makes a delivery draft and marks unsure fields → a person creates the delivery, asks the customer, marks a duplicate, or sends a non-customer to Sales.
 
 
 Delivery-network screens are in `src/phase2/`. The lead-generation screens are in `src/components/common/` and `src/pages/`. Run with `pnpm install` then `pnpm dev`.
@@ -91,12 +93,15 @@ Delivery-network screens are in `src/phase2/`. The lead-generation screens are i
 | `/alerts` | `Alerts.tsx` | Delay / problem alerts with evidence and AI suggestion |
 | `/calls` | `Calls.tsx` | AI phone calls, summary, transcript |
 | `/support` | `Support.tsx` | Tickets handed over by the AI |
-| `/payments` | `Payments.tsx` | Carrier payouts, invoices, partner bonuses, on hold, check & export |
+| `/payments`, `/payments/payout/:id` | `Payments.tsx`, `PaymentDetail.tsx` | Carrier payouts, Early Pay & Transcash, invoices, partner bonuses, on hold, disputes & credit notes, bank detail changes, check & export. Payout detail has a "How It’s Paid" tab |
+| `/email-orders`, `/email-orders/:id` | `EmailOrders.tsx` | Customer emails turned into delivery drafts by the AI |
+| `/sites`, `/sites/:id` | `Sites.tsx` | Site Information: goods entrance, check-in, hours, safety; approve driver notes |
+| Reports › Founder Overview | `FounderReport.tsx` | One-page business view (Admin) |
 
 ## Shared changes
 - **Sidebar** (`mock/navigation.ts`, `layouts/DashboardLayout.tsx`): grouped into Main, Sales, Network, Operations, Finance & Admin. The profile menu has **View as role**, which shows the sidebar for any of the 9 roles, and a link to the external apps.
 - **Users & Roles** (`mock/Settings.tsx`, `types/Settings.ts`, `utils/Settings.ts`, `validations/settings.ts`): there are 9 roles with ready-made presets (`ROLE_PRESETS`). Access switches now cover every Phase 2 section, and each Settings part has its own switch.
-- **Settings** (`components/common/Settings/SettingsView.tsx`): this adds the new parts **AI Settings** and **Automations** (with Emergency Stop), plus Phase 2 connections under Integrations. They are rendered from `phase2/pages/SettingsParts.tsx`.
+- **Settings** (`components/common/Settings/SettingsView.tsx`): this adds the new parts **AI Settings** (jobs, helpers by role, what the AI may do, usage & cost limits, manual mode if the AI is down), **Automations** (with Emergency Stop), **Payments & Financing** and **Document Rules**, plus Phase 2 connections under Integrations. They are rendered from `phase2/pages/SettingsParts.tsx`.
 - **Pipeline**: Won shipper deals get an **Invite to Customer Portal** button, and Onboarded providers get **Invite to Carrier Portal**. Both use `phase2/InvitePortal.tsx`.
 - **Switch** (`components/ui/Switch.tsx`): the toggle now uses fixed sizes, because it was rendering as a large circle.
 - **Router**: set `VITE_HASH_ROUTER=1` for hosting that has no server-side routing.

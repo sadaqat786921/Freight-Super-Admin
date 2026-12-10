@@ -7,7 +7,7 @@ import Text from "@/components/ui/Text"
 import Tabs from "@/components/ui/Tabs"
 import TabsList from "@/components/ui/TabsList"
 import TabsTrigger from "@/components/ui/TabsTrigger"
-import { AIBox, Btn, DataTable, Page, PageHead, Panel, Row, Stat, Status, Td, Toggle, TwoLine, useToast } from "@/phase2/ui"
+import { AIBox, Btn, DataTable, Field, Modal, inputCls, Page, PageHead, Panel, Row, Stat, Status, Td, Toggle, TwoLine, useToast } from "@/phase2/ui"
 import { bonuses as bonusSeed } from "@/phase2/data"
 
 /** Who paid the carrier, in plain words. */
@@ -26,6 +26,16 @@ export default function Payments() {
   const fin = financeStore.use()
   const [bonuses, setBonuses] = useState(bonusSeed)
   const [toast, show] = useToast()
+  const [disputes, setDisputes] = useState([
+    { id: "q1", ref: "EX-24011", who: "Andalucía Olive Co.", against: "Pyrenees Freight", amount: 1890, issue: "2 tins damaged on arrival (photos in proof of delivery)", ask: "Credit note €120", status: "Open", opened: "2 days ago" },
+    { id: "q2", ref: "EX-23977", who: "Lyon Rapide Transport", against: "EXTRIA", amount: 1240, issue: "Waiting time at pickup (2 h) not paid", ask: "Extra €80", status: "Open", opened: "Today" },
+    { id: "q3", ref: "EX-23950", who: "Iberia Pharma Labs", against: "Iberia Express Cargo", amount: 2310, issue: "Delivered 3 hours late", ask: "Credit note €150", status: "Credit Note Sent", opened: "Last week" },
+  ])
+  const [settle, setSettle] = useState<{ id: string; amount: string; text: string } | null>(null)
+  const [banks, setBanks] = useState([
+    { id: "b1", carrier: "TransEuropa Logistics", by: "Marc Vidal (owner)", old: "ES76 •••• 4410 · CaixaBank", now: "ES12 •••• 9032 · BBVA", owner: "TransEuropa Logistics SL", match: true, when: "Today 09:14", status: "Waiting" },
+    { id: "b2", carrier: "Pyrenees Freight", by: "Unknown user (new login)", old: "ES44 •••• 1187 · Sabadell", now: "LT90 •••• 5521 · Revolut", owner: "E. Sanz", match: false, when: "Yesterday 22:40", status: "Waiting" },
+  ])
   const set = (id: string, status: string, reason?: string) => payoutStore.set((all) => all.map((p) => (p.id === id ? { ...p, status, reason } : p)))
   const ready = list.filter((p) => p.status === "Ready to Approve")
   const choose = list.filter((p) => p.status === "Choose Funding" || (p.status === "With Transcash" && p.tc === "Offer"))
@@ -48,6 +58,8 @@ export default function Payments() {
           <TabsTrigger value="invoices">Invoices</TabsTrigger>
           <TabsTrigger value="bonus">Partner Bonuses</TabsTrigger>
           <TabsTrigger value="hold">On Hold ({hold.length})</TabsTrigger>
+          <TabsTrigger value="disputes">Disputes &amp; Credit Notes ({disputes.filter((x) => x.status === "Open").length})</TabsTrigger>
+          <TabsTrigger value="bank">Bank Detail Changes ({banks.filter((x) => x.status === "Waiting").length})</TabsTrigger>
           <TabsTrigger value="check">Check &amp; Export</TabsTrigger>
         </TabsList>
       </Tabs>
@@ -181,6 +193,64 @@ export default function Payments() {
             </Panel>
           ))}
         </div>
+      )}
+
+      {tab === "disputes" && (
+        <div className="flex flex-col gap-4">
+          <AIBox title="How disputes work">The AI collects the proof (photos, times, messages) and suggests an amount. A person decides. A credit note is sent to the customer, or the carrier payout is changed. Everything is saved in History.</AIBox>
+          <DataTable head={["Delivery", "Raised by", "Problem", "Asking for", "Status", ""]}>
+            {disputes.map((q) => (
+              <Row key={q.id}>
+                <Td><TwoLine top={q.ref} bottom={q.opened} /></Td>
+                <Td><TwoLine top={q.who} bottom={`Against ${q.against}`} /></Td>
+                <Td><span className="text-sm text-body">{q.issue}</span></Td>
+                <Td><b className="text-heading">{q.ask}</b></Td>
+                <Td><Status value={q.status} /></Td>
+                <Td>{q.status === "Open" && <div className="flex gap-2">
+                  <Btn kind="outline" onClick={() => { setDisputes(disputes.map((x) => (x.id === q.id ? { ...x, status: "Rejected" } : x))); show("Rejected. The AI explains the reason to them.") }}>Reject</Btn>
+                  <Btn onClick={() => setSettle({ id: q.id, amount: q.ask.replace(/[^0-9]/g, ""), text: q.ask.startsWith("Credit") ? "Credit note to the customer" : "Extra pay to the carrier" })}>Settle</Btn>
+                </div>}</Td>
+              </Row>
+            ))}
+          </DataTable>
+        </div>
+      )}
+
+      {tab === "bank" && (
+        <div className="flex flex-col gap-4">
+          <AIBox title="Why this check">Changed bank details are the most common payment fraud. No payout goes to a new account until a Finance person approves it. The ID-check tool compares the account owner with the company name.</AIBox>
+          {banks.map((b) => (
+            <Panel key={b.id}>
+              <div className="flex items-start gap-5">
+                <Landmark size={22} className="mt-1 text-brand" />
+                <div className="flex-1">
+                  <div className="flex items-center gap-2"><Text className="font-bold text-heading">{b.carrier}</Text><Status value={b.status} /></div>
+                  <Text className="text-xs text-muted">Changed by {b.by} · {b.when}</Text>
+                  <div className="mt-3 grid grid-cols-3 gap-3 text-sm">
+                    <div className="rounded-lg bg-surface p-3"><Text className="text-xs text-muted">Old account</Text><Text className="font-semibold text-heading">{b.old}</Text></div>
+                    <div className="rounded-lg bg-surface p-3"><Text className="text-xs text-muted">New account</Text><Text className="font-semibold text-heading">{b.now}</Text></div>
+                    <div className={b.match ? "rounded-lg bg-success-bg p-3" : "rounded-lg bg-danger-bg p-3"}><Text className="text-xs text-muted">Account owner</Text><Text className={b.match ? "font-semibold text-shade-15803d" : "font-semibold text-danger"}>{b.owner} · {b.match ? "matches the company" : "does not match"}</Text></div>
+                  </div>
+                  {!b.match && <Text className="mt-2 text-sm font-semibold text-danger">Changed late at night from a new login, to a foreign account. Call the owner on the number we already have before approving.</Text>}
+                </div>
+                {b.status === "Waiting" && <div className="flex flex-col gap-2">
+                  <Btn kind="success" onClick={() => { setBanks(banks.map((x) => (x.id === b.id ? { ...x, status: "Approved" } : x))); show("Approved. Next payouts go to the new account.") }}>Approve</Btn>
+                  <Btn kind="outline" onClick={() => { setBanks(banks.map((x) => (x.id === b.id ? { ...x, status: "Rejected" } : x))); show("Rejected. The old account stays. The owner was told.") }}>Reject</Btn>
+                </div>}
+              </div>
+            </Panel>
+          ))}
+        </div>
+      )}
+
+      {settle && (
+        <Modal title="Settle the dispute" sub="The AI suggests this amount from the proof. You can change it." onClose={() => setSettle(null)}
+          footer={<><Btn kind="outline" onClick={() => setSettle(null)}>Cancel</Btn><Btn disabled={!settle.amount} onClick={() => { setDisputes(disputes.map((x) => (x.id === settle.id ? { ...x, status: settle.text.startsWith("Credit") ? "Credit Note Sent" : "Settled" } : x))); show(settle.text.startsWith("Credit") ? `Credit note for €${settle.amount} sent` : `€${settle.amount} added to the carrier payout`); setSettle(null) }}>Confirm</Btn></>}>
+          <div className="flex flex-col gap-3">
+            <Field label="What happens"><input className={inputCls} value={settle.text} readOnly /></Field>
+            <Field label="Amount (€)"><input className={inputCls} value={settle.amount} onChange={(e) => setSettle({ ...settle, amount: e.target.value.replace(/[^0-9]/g, "") })} /></Field>
+          </div>
+        </Modal>
       )}
 
       {tab === "check" && (

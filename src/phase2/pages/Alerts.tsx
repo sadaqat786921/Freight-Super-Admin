@@ -1,10 +1,10 @@
 import { useState } from "react"
 import { useAppSelector } from "@/hooks/store"
 import { useNavigate } from "react-router"
-import { AlertTriangle, ArrowUpRight, Check, Search, Truck, X , UserCheck } from "lucide-react"
+import { AlertTriangle, ArrowUpRight, Check, Clock3, MessageSquare, Search, Truck, X , UserCheck } from "lucide-react"
 import Button from "@/components/ui/Button"
 import Text from "@/components/ui/Text"
-import { AIBox, Btn, Chips, Modal, Page, PageHead, Stat, Status, useToast } from "@/phase2/ui"
+import { AIBox, Btn, Chips, Field, Modal, Page, PageHead, Stat, Status, inputCls, useToast } from "@/phase2/ui"
 import { alerts as seed } from "@/phase2/data"
 import cn from "@/utils/cn"
 
@@ -19,6 +19,8 @@ export default function Alerts() {
   const [why, setWhy] = useState("")
   const [backup, setBackup] = useState<string | null>(null)
   const [van, setVan] = useState(0)
+  const [draft, setDraft] = useState<{ id: string; to: string; text: string } | null>(null)
+  const team = ["Raúl Campos", "Elena Ruiz", "Sofia Marin", "Albert Flores"]
   const viewAs = useAppSelector((st) => st.ui.viewAs)
   const manager = viewAs === "Admin" || viewAs === "Operations Manager"
   const visible = list.filter((a) => f === "All" || (f === "Open" ? a.status !== "Resolved" : a.status === f))
@@ -51,7 +53,16 @@ export default function Alerts() {
                   <Status value={a.level} />
                   {a.status !== "Open" && <Status value={a.status} />}
                 </div>
-                <Text className="mt-0.5 text-xs text-muted">{a.delivery} · {a.customer} · {a.time}</Text>
+                <div className="mt-1 flex flex-wrap items-center gap-3 text-xs text-muted">
+                  <span>{a.delivery} · {a.customer} · {a.time}</span>
+                  {a.status !== "Resolved" && <span className={cn("inline-flex items-center gap-1 font-semibold", a.openMin >= 30 ? "text-danger" : "text-muted")}><Clock3 size={13} /> Open {a.openMin >= 60 ? `${Math.floor(a.openMin / 60)} h` : `${a.openMin} min`}</span>}
+                  <span className="inline-flex items-center gap-1">Owner:
+                    <select className="rounded-md border border-border bg-white px-2 py-0.5 text-xs font-semibold text-heading" value={a.owner} onChange={(e) => { setList((all) => all.map((x) => (x.id === a.id ? { ...x, owner: e.target.value, note: `Owner changed to ${e.target.value}. Saved in History.` } : x))); show(`${e.target.value} now owns this alert`) }}>
+                      <option value="">Nobody yet</option>
+                      {team.map((t) => <option key={t}>{t}</option>)}
+                    </select>
+                  </span>
+                </div>
                 {"note" in a && !!a.note && <Text className="mt-1 text-xs font-semibold text-brand">{String(a.note)}</Text>}
                 <div className="mt-3 grid grid-cols-2 gap-3">
                   <div className="rounded-xl bg-surface p-3">
@@ -65,6 +76,7 @@ export default function Alerts() {
             {a.status !== "Resolved" && (
               <div className="mt-4 flex justify-end gap-2 border-t border-neutral-bg pt-4">
                 {deliveryId(a.delivery) && <Btn kind="ghost" onClick={() => go(`/deliveries/${deliveryId(a.delivery)}`)}>Open Delivery</Btn>}
+                <Btn kind="outline" icon={<MessageSquare size={14} />} onClick={() => setDraft({ id: a.id, ...a.draft })}>AI Draft Message</Btn>
                 {a.status === "Open" && <Btn kind="outline" icon={<Search size={14} />} onClick={() => { setStatus(a.id, "Investigating", "You are checking this. The AI is calling the driver."); show("Marked as investigating. The AI is calling the driver.") }}>Investigate</Btn>}
                 {a.status === "With Manager" && manager && <Btn kind="outline" icon={<UserCheck size={14} />} onClick={() => { setStatus(a.id, "Investigating", "The Operations Manager took over. Decision and reason are saved in History."); show("You took over this problem. Saved in History.") }}>Take Over</Btn>}
                 {a.level === "High" && a.status !== "With Manager" && <Btn kind="outline" icon={<ArrowUpRight size={14} />} onClick={() => { setStatus(a.id, "With Manager", "Sent to the Operations Manager"); show("Sent to the Operations Manager") }}>Send to Manager</Btn>}
@@ -79,6 +91,16 @@ export default function Alerts() {
           </div>
         ))}
       </div>
+      {draft && (
+        <Modal title="Message written by the AI" sub="Check it, change it if needed, then send. Nothing is sent without you." onClose={() => setDraft(null)}
+          footer={<><Btn kind="outline" onClick={() => setDraft(null)}>Cancel</Btn><Btn disabled={!draft.text.trim()} onClick={() => { setStatus(draft.id, list.find((x) => x.id === draft.id)?.status || "Open", `Message sent to ${draft.to}. Saved in History.`); show(`Sent to ${draft.to}`); setDraft(null) }}>Send Message</Btn></>}>
+          <div className="flex flex-col gap-3">
+            <Field label="To"><input className={inputCls} value={draft.to} readOnly /></Field>
+            <Field label="Message"><textarea className={inputCls + " h-32 py-2"} value={draft.text} onChange={(e) => setDraft({ ...draft, text: e.target.value })} /></Field>
+            <Text className="text-xs text-muted">The AI sends it in the receiver’s language. The original stays in History.</Text>
+          </div>
+        </Modal>
+      )}
       {dismiss && (
         <Modal title="Dismiss this alert" sub="Tell the AI why. It learns from your answer." onClose={() => setDismiss(null)}
           footer={<><Btn kind="outline" onClick={() => setDismiss(null)}>Cancel</Btn><Btn disabled={!why} onClick={() => { resolve(dismiss, `Dismissed: ${why}. The AI learns from this.`); setDismiss(null) }}>Dismiss Alert</Btn></>}>

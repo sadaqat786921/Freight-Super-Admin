@@ -17,6 +17,8 @@ export const routes = {
   calls: "/calls",
   support: "/support",
   payments: "/payments",
+  "email-orders": "/email-orders",
+  sites: "/sites",
 } as const
 export const providerRoutes = {
   findLeads: "/provider/find-leads",

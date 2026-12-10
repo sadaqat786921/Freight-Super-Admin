@@ -94,6 +94,10 @@ export const router = createRouter([
               Component: (await import("@/pages/Automation")).default,
             }),
           },
+          { path: "/email-orders", lazy: async () => ({ Component: (await import("@/phase2/pages/EmailOrders")).default }) },
+          { path: "/email-orders/:id", lazy: async () => ({ Component: (await import("@/phase2/pages/EmailOrders")).EmailOrderDetail }) },
+          { path: "/sites", lazy: async () => ({ Component: (await import("@/phase2/pages/Sites")).default }) },
+          { path: "/sites/:id", lazy: async () => ({ Component: (await import("@/phase2/pages/Sites")).SiteDetail }) },
           {
             path: "/today",
             lazy: async () => ({

@@ -1,7 +1,7 @@
 import { payoutStore } from "@/phase2/store"
 import { useState } from "react"
 import { useNavigate, useParams } from "react-router"
-import { Camera, CheckCircle2, Clock, FileText, Languages, MapPin, MessageSquare, Mic, Paperclip, Phone, Send, Sparkles, Thermometer, Truck, UserPlus, XCircle } from "lucide-react"
+import { Ban, Camera, CheckCircle2, LifeBuoy, PenLine, Clock, FileText, Languages, MapPin, MessageSquare, Mic, Paperclip, Phone, Send, Sparkles, Thermometer, Truck, UserPlus, XCircle } from "lucide-react"
 import { LiveMap } from "@/phase2/map"
 import Text from "@/components/ui/Text"
 import Button from "@/components/ui/Button"
@@ -40,6 +40,9 @@ function DeliveryDetailPage() {
   const [text, setText] = useState("")
   const [addDriver, setAddDriver] = useState(false)
   const [step, setStep] = useState(1)
+  const [rec, setRec] = useState(1)
+  const [recVan, setRecVan] = useState(0)
+  const [cmrV, setCmrV] = useState(2)
   const [toast, show] = useToast()
   const failed = d.docs.filter((x) => x.status === "Failed")
   const needed = docRules[d.category] || d.docs.map((x) => x.name)
@@ -47,6 +50,7 @@ function DeliveryDetailPage() {
 
   const tabs: [string, string][] = [
     ...(live ? ([["tracking", "Live Tracking"]] as [string, string][]) : []),
+    ...(d.status === "Problem" ? ([["recovery", "Recovery Case"]] as [string, string][]) : []),
     ["overview", "Overview"],
     ["documents", "Goods & Documents"],
     ["carrier", "Carrier"],
@@ -76,7 +80,7 @@ function DeliveryDetailPage() {
           {d.status === "Waiting for Carrier" && tab !== "carrier" && <Btn onClick={() => setTab("carrier")}>Choose Carrier</Btn>}
           {d.carrier && !d.driver && <Btn icon={<UserPlus size={14} />} onClick={() => { setStep(1); setAddDriver(true) }}>Add Driver</Btn>}
           {(d.status === "On the Road" || d.status === "Problem") && tab !== "room" && <Btn kind="outline" icon={<MessageSquare size={14} />} onClick={() => setTab("room")}>Open Transport Room</Btn>}
-          {d.status === "Problem" && <Btn kind="danger" onClick={() => go("/alerts")}>Arrange Backup Van</Btn>}
+          {d.status === "Problem" && tab !== "recovery" && <Btn kind="danger" onClick={() => setTab("recovery")}>Open Recovery Case</Btn>}
         </>
       }
       header={
@@ -178,6 +182,57 @@ function DeliveryDetailPage() {
         </div>
       )}
 
+      {tab === "recovery" && (() => {
+        const vans = [
+          { van: "GH-588-KL", carrier: "Iberia Express Cargo", km: 18, eta: "35 min", cost: "€240", note: "Refrigerated · driver free now" },
+          { van: "7310 HJP", carrier: "Pyrenees Freight", km: 41, eta: "1 h 05", cost: "€190", note: "Refrigerated · needs approval from owner" },
+        ]
+        const steps = ["Problem found", "Driver contacted", "Backup van chosen", "Goods moved", "Customer told", "Case closed"]
+        const next: [string, string][] = [["", ""], ["Mark Driver Contacted", "Driver contacted: engine fault, goods safe at 7 °C"], ["Send Backup Van", ""], ["Goods Moved", "Goods moved to the backup van. Temperature 6 °C"], ["Tell Customer", "Customer told the new arrival time (19:40)"], ["Close Case", "Recovery case closed"]]
+        return (
+          <div className="grid grid-cols-3 gap-5">
+            <div className="col-span-2 flex flex-col gap-5">
+              <Panel title="Recovery steps" right={<Text className="text-xs font-semibold text-danger">Open 42 min · Owner: Raúl Campos</Text>} className="border border-border shadow-none!">
+                <div className="grid grid-cols-6 gap-2">
+                  {steps.map((s, i) => (
+                    <div key={s}>
+                      <div className={cn("h-1.5 rounded-full", i < rec ? "bg-success" : i === rec ? "bg-brand" : "bg-neutral-bg")} />
+                      <Text className={cn("mt-1.5 text-xs font-semibold", i <= rec ? "text-heading" : "text-shade-9ca3af")}>{s}</Text>
+                    </div>
+                  ))}
+                </div>
+                {rec < 6 && rec !== 2 && (
+                  <div className="mt-5 flex justify-end">
+                    <Btn icon={<CheckCircle2 size={14} />} onClick={() => { addLog(next[rec][1]); show(next[rec][1]); setRec(rec + 1) }}>{next[rec][0]}</Btn>
+                  </div>
+                )}
+                {rec === 6 && <div className="mt-5 rounded-xl bg-success-bg px-4 py-3 text-sm font-semibold text-shade-15803d">Case closed. Everything is saved in History and the carrier’s report card.</div>}
+              </Panel>
+              <Panel title="Backup vans near the van" className="border border-border shadow-none!">
+                <div className="flex flex-col gap-2">
+                  {vans.map((v, i) => (
+                    <Button key={v.van} disabled={rec !== 2} onClick={() => setRecVan(i)} className={cn("flex items-center gap-4 rounded-xl border p-4 text-left", recVan === i ? "border-brand bg-shade-f8faff" : "border-border")}>
+                      <Truck size={20} className="text-brand" />
+                      <div className="flex-1"><TwoLine top={`${v.van} · ${v.carrier}`} bottom={v.note} /></div>
+                      <div className="w-24 text-right"><Text className="text-sm font-bold text-heading">{v.km} km away</Text><Text className="text-xs text-muted">Arrives in {v.eta}</Text></div>
+                      <Text className="w-16 text-right font-bold text-heading">{v.cost}</Text>
+                    </Button>
+                  ))}
+                </div>
+                {rec === 2 && <div className="mt-4 flex justify-end"><Btn onClick={() => { addLog(`Sent backup van ${vans[recVan].van} (${vans[recVan].carrier}), cost ${vans[recVan].cost}`); show(`Backup van ${vans[recVan].van} is on the way`); setRec(3) }}>Send Backup Van</Btn></div>}
+              </Panel>
+            </div>
+            <div className="flex flex-col gap-5">
+              <AIBox title="AI suggestion">Engine fault likely (no movement, phone off, last message “van stopped”). Strawberries must stay under 8 °C. Send GH-588-KL: closest refrigerated van, it keeps the arrival before 20:00.</AIBox>
+              <Panel title="Case timeline" className="border border-border shadow-none!">
+                <Timeline items={[...log.slice(0, 5), { when: "13:40", who: "AI Helper", text: "Van stopped 42 min near Narbonne. Opened a recovery case", color: "var(--color-danger)" }]} />
+              </Panel>
+              <Btn kind="ghost" className="px-0" icon={<LifeBuoy size={14} />} onClick={() => go("/alerts")}>See the alert →</Btn>
+            </div>
+          </div>
+        )
+      })()}
+
       {tab === "overview" && (
         <div className="grid grid-cols-3 gap-5">
           <Panel title="Delivery details" className="col-span-2 border border-border shadow-none!">
@@ -234,6 +289,30 @@ function DeliveryDetailPage() {
               ))}
             </div>
           </div>
+          <Panel title="Transport paper (CMR)" right={<Text className="text-xs text-muted">Made by the AI from the booking</Text>} className="border border-border shadow-none!">
+            <div className="grid grid-cols-3 gap-5">
+              <div className="col-span-2 flex flex-col gap-2">
+                {Array.from({ length: cmrV }, (_, i) => cmrV - i).map((v) => (
+                  <div key={v} className="flex items-center gap-4 rounded-xl border border-border px-4 py-3">
+                    <FileText size={18} className="text-brand" />
+                    <div className="flex-1"><TwoLine top={`CMR draft · version ${v}`} bottom={v === cmrV ? (v > 2 ? "Just now · Albert Flores changed it" : "Yesterday 17:20 · weight changed to " + d.weight) : "Yesterday 16:59 · first draft by the AI"} /></div>
+                    {v === cmrV ? <Status value="Current" /> : <Status value="Replaced" />}
+                    <Btn kind="outline" onClick={() => setDocView(`CMR version ${v}`)}>View</Btn>
+                  </div>
+                ))}
+                <div className="flex gap-2">
+                  <Btn kind="outline" icon={<PenLine size={14} />} onClick={() => { setCmrV(cmrV + 1); addLog(`Made CMR version ${cmrV + 1}`); show(`CMR version ${cmrV + 1} saved. Old versions are kept.`) }}>Make New Version</Btn>
+                </div>
+              </div>
+              <div className="flex flex-col gap-2">
+                <SubTitle>Signatures</SubTitle>
+                {[["Sender (customer)", "Signed"], ["Carrier", d.carrier ? "Signed" : "Waiting"], ["Receiver", d.status === "Delivered" ? "Signed" : "At delivery"]].map(([k, v]) => (
+                  <div key={k} className="flex items-center justify-between rounded-lg bg-surface px-3 py-2 text-sm"><span className="text-body">{k}</span><Status value={v} /></div>
+                ))}
+                <div className="mt-1 rounded-lg border border-dashed border-border px-3 py-2 text-xs text-muted">Electronic CMR (eCMR): ready to connect when the provider is chosen.</div>
+              </div>
+            </div>
+          </Panel>
         </div>
       )}
 
@@ -270,20 +349,25 @@ function DeliveryDetailPage() {
                 <Btn kind="success" onClick={() => { setD({ ...d, carrier: offer.carrier, status: "Assigned" }); addLog(`${offer.carrier} accepted the job`); setOffer(null); show(`${offer.carrier} accepted. Now add the driver.`) }}>Carrier Accepted</Btn>
               </div>
             )}
-            <AIBox title="AI carrier ranking">Ranked by distance to pickup, van type, availability, report card and documents. <b>You make the final choice.</b> If you pick a different carrier, you will be asked for a short reason.</AIBox>
+            <AIBox title="AI carrier ranking">Ranked by distance to pickup, empty kilometres, van type, availability, report card and documents. <b>You make the final choice.</b> If you pick a different carrier, you will be asked for a short reason.</AIBox>
             {carrierSuggestions.map((s, i) => (
               <div key={s.carrier} className={cn("flex items-center gap-5 rounded-2xl border p-5", i === 0 ? "border-brand bg-shade-f8faff" : "border-border bg-white")}>
                 <div className="flex h-10 w-10 items-center justify-center rounded-full bg-sidebar text-sm font-bold text-white">#{i + 1}</div>
                 <Initials name={s.carrier} size={44} />
                 <div className="flex-1">
                   <div className="flex items-center gap-2"><Text className="font-bold text-heading">{s.carrier}</Text>{i === 0 && <span className="rounded bg-brand px-1.5 py-0.5 text-[10px] font-bold text-white">AI FIRST CHOICE</span>}</div>
-                  <div className="mt-2 flex flex-wrap gap-1.5">{s.reasons.map((r) => <span key={r} className="rounded-full bg-neutral-bg px-2.5 py-0.5 text-xs text-body">{r}</span>)}</div>
+                  <div className="mt-2 flex flex-wrap gap-1.5">{s.reasons.map((r) => <span key={r} className="rounded-full bg-neutral-bg px-2.5 py-0.5 text-xs text-body">{r}</span>)}<span className={cn("rounded-full px-2.5 py-0.5 text-xs font-semibold", s.emptyKm < 30 ? "bg-success-bg text-shade-15803d" : "bg-warning-bg text-shade-92400e")}>{s.emptyKm} empty km</span></div>
                 </div>
                 <div className="w-32"><Text className="text-xs text-muted">Confidence</Text><div className="mt-1 flex items-center gap-2"><Bar value={s.confidence} /><b className="text-xs">{s.confidence}%</b></div></div>
                 <div className="w-28 text-right"><Text className="font-bold text-heading">{s.price}</Text><Text className="text-xs text-muted">{s.eta}</Text></div>
                 <Btn kind={i === 0 ? "primary" : "outline"} disabled={!!offer} onClick={() => { if (i === 0) { setOffer({ carrier: s.carrier, idx: i }); addLog(`Sent job offer to ${s.carrier} (AI first choice)`); show(`Job offer sent to ${s.carrier}`) } else { setReason(""); setPick(i) } }}>Send Offer</Btn>
               </div>
             ))}
+            <Panel title="Not suggested" className="border border-border shadow-none!">
+              {[["Pyrenees Freight", "No refrigerated van free on Friday"], ["Danube Fleet SRL", "Still in verification"], ["Rhine Road GmbH", "Licence document expired"]].map(([c, r]) => (
+                <div key={c} className="flex items-center gap-3 border-b border-neutral-bg py-2 text-sm last:border-0"><Ban size={15} className="text-muted" /><b className="text-heading">{c}</b><span className="text-muted">{r}</span></div>
+              ))}
+            </Panel>
           </div>
         )
       )}

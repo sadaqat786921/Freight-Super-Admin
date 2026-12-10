@@ -30,6 +30,25 @@ export default function Today() {
         strawberries — please check the alert first. Three requests are waiting for a carrier, and two verifications
         need a person to review. Two carrier payouts (€2,450) are ready to approve.
       </AIBox>
+      {can("/deliveries") && (
+        <Panel title="Live deliveries by exception" right={<Text className="text-xs font-semibold text-muted">Look only at what needs help</Text>}>
+          <div className="grid grid-cols-4 gap-3">
+            {[["On track", 11, "var(--color-success)", "No action needed"], ["At risk", 2, "var(--color-shade-d97706)", "Late or GPS older than 15 min"], ["Blocked", 1, "var(--color-danger)", "Van stopped near Narbonne"], ["Unresolved", 0, "var(--color-muted)", "Nothing older than 1 hour"]].map(([k, v, c, sub]) => (
+              <Button key={k as string} onClick={() => go(k === "On track" ? "/deliveries" : "/alerts")} className="rounded-xl border border-border p-4 text-left hover:border-brand">
+                <Text className="text-3xl font-extrabold" style={{ color: c as string }}>{v}</Text>
+                <Text className="text-sm font-bold text-heading">{k}</Text>
+                <Text className="text-xs text-muted">{sub}</Text>
+              </Button>
+            ))}
+          </div>
+          <div className="mt-4 flex h-2.5 overflow-hidden rounded-full bg-neutral-bg">
+            <div style={{ width: "78.5%", background: "var(--color-success)" }} />
+            <div style={{ width: "14.3%", background: "var(--color-shade-d97706)" }} />
+            <div style={{ width: "7.2%", background: "var(--color-danger)" }} />
+          </div>
+          <Text className="mt-2 text-xs text-muted">A van whose GPS has not updated for 15 minutes is always counted as “At risk”, never as on track.</Text>
+        </Panel>
+      )}
       <div className="grid grid-cols-4 gap-4">
         {todayTiles.filter((t) => can(t.go)).map((t) => (
           <Stat key={t.label} label={t.label} value={t.value} sub={t.sub} subColor={t.color} onClick={() => go(t.go)} />
