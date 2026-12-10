@@ -311,6 +311,24 @@ export const deliveries: Delivery[] = [
     rating: { stars: 3, text: "Arrived, but the van was not cold enough at the start.", by: "Lucía Navarro" },
     docs: [{ name: "Health certificate", status: "Passed" }, { name: "Phytosanitary certificate (fruit & veg)", status: "Passed" }, { name: "CMR waybill", status: "Passed" }],
   },
+  {
+    id: "d13", ref: "EX-23941", customerId: "c1", customer: "Iberia Pharma Labs", from: "Barcelona, ES", to: "Valencia, ES",
+    pickup: "Wed 3 Dec 07:30", eta: "Wed 3 Dec 12:40", goods: "Medical supplies, 3 pallets", category: "Medical devices", weight: "480 kg",
+    status: "Delivered", carrier: "TransEuropa Logistics", driver: "Giulia Conti", van: "8844 LKD", price: "€1,060", progress: 100,
+    docs: [{ name: "Commercial invoice", status: "Passed" }, { name: "CE declaration", status: "Passed" }],
+  },
+  {
+    id: "d14", ref: "EX-23933", customerId: "c7", customer: "Andalucía Olive Co.", from: "Seville, ES", to: "Bordeaux, FR",
+    pickup: "Fri 28 Nov 06:00", eta: "Sat 29 Nov 10:15", goods: "Olive oil tins, 10 pallets", category: "Food (dry)", weight: "6,200 kg",
+    status: "Delivered", carrier: "Lyon Rapide Transport", driver: "Luc Martin", van: "GH-412-PL", price: "€2,480", progress: 100,
+    docs: [{ name: "Health certificate", status: "Passed" }, { name: "Commercial invoice", status: "Passed" }],
+  },
+  {
+    id: "d15", ref: "EX-23928", customerId: "c6", customer: "Barcelona Tech Distribution", from: "Barcelona, ES", to: "Girona, ES",
+    pickup: "Wed 19 Nov 09:00", eta: "Wed 19 Nov 11:30", goods: "Printers, 3 pallets", category: "Electronics", weight: "540 kg",
+    status: "Delivered", carrier: "Pyrenees Freight", driver: "Diego Lara", van: "3321 BCX", price: "€920", progress: 100,
+    docs: [{ name: "Commercial invoice", status: "Passed" }, { name: "Packing list", status: "Passed" }],
+  },
 ]
 
 /* ---------- AI carrier suggestions ---------- */
@@ -356,13 +374,46 @@ export const tickets = [
 ]
 
 /* ---------- Payments ---------- */
-export const payouts = [
-  { id: "y1", carrier: "Iberia Express Cargo", delivery: "EX-24078", customer: "Iberia Pharma Labs", amount: "€560", proof: true, invoice: true, status: "Ready to Approve", date: "Delivered Fri" },
-  { id: "y2", carrier: "TransEuropa Logistics", delivery: "EX-23990", customer: "Valencia Fresh Foods", amount: "€2,410", proof: false, invoice: true, status: "On Hold", date: "Delivered 26 Nov", reason: "Signature missing on proof of delivery" },
-  { id: "y3", carrier: "Lyon Rapide Transport", delivery: "EX-24011", customer: "Andalucía Olive Co.", amount: "€1,890", proof: true, invoice: true, status: "Ready to Approve", date: "Delivered 27 Nov" },
-  { id: "y4", carrier: "Iberia Express Cargo", delivery: "EX-23977", customer: "Barcelona Tech Distribution", amount: "€1,330", proof: true, invoice: true, status: "Paid", date: "Paid 28 Nov" },
-  { id: "y5", carrier: "Pyrenees Freight", delivery: "EX-23950", customer: "Valencia Fresh Foods", amount: "€1,150", proof: true, invoice: true, status: "Failed", date: "Tried 29 Nov", reason: "Bank rejected: account number not valid" },
+/**
+ * Carrier payouts with the money flow:
+ * - terms / customerDue: when the customer pays EXTRIA (chosen by the customer when booking).
+ * - wants: what the carrier chose after delivery: "Pay now" (pays a fee) or "Wait" (full amount on the due date).
+ * - funding: who pays the carrier early: EXTRIA's own balance (EXTRIA keeps the fee) or Transcash (bank keeps the fee,
+ *   and is repaid when the customer pays). "Standard" = no early pay needed.
+ * - tc: Transcash status (Sent, Offer, Funded, Repaid). Replace with the Transcash API.
+ */
+export type Funding = "EXTRIA" | "Transcash" | "Standard"
+export const payouts: {
+  id: string; carrier: string; delivery: string; customer: string; amount: string; proof: boolean; invoice: boolean
+  status: string; date: string; reason?: string
+  terms: "On delivery" | "30 days" | "60 days"; customerDue: string; customerPaid: boolean
+  wants: "Pay now" | "Wait" | "Not chosen yet"; fee: number; funding?: Funding; tc?: "Sent" | "Offer" | "Funded" | "Repaid"
+  approvals?: string[]; history?: { when: string; who: string; text: string }[]
+}[] = [
+  { id: "y1", carrier: "Iberia Express Cargo", delivery: "EX-24078", customer: "Iberia Pharma Labs", amount: "€560", proof: true, invoice: true, status: "Ready to Approve", date: "Delivered Fri",
+    terms: "30 days", customerDue: "03 Jan 2027", customerPaid: false, wants: "Pay now", fee: 3 },
+  { id: "y2", carrier: "TransEuropa Logistics", delivery: "EX-23990", customer: "Valencia Fresh Foods", amount: "€2,410", proof: false, invoice: true, status: "On Hold", date: "Delivered 26 Nov", reason: "Signature missing on proof of delivery",
+    terms: "60 days", customerDue: "25 Jan 2027", customerPaid: false, wants: "Wait", fee: 0 },
+  { id: "y3", carrier: "Lyon Rapide Transport", delivery: "EX-24011", customer: "Andalucía Olive Co.", amount: "€1,890", proof: true, invoice: true, status: "Choose Funding", date: "Delivered 27 Nov",
+    terms: "60 days", customerDue: "26 Jan 2027", customerPaid: false, wants: "Pay now", fee: 3, approvals: ["Albert Flores"],
+    history: [{ when: "Yesterday 16:20", who: "Albert Flores", text: "Approved €1,890. Carrier asked to be paid now, customer pays in 60 days" }, { when: "Yesterday 15:02", who: "Lyon Rapide Transport", text: "Chose “Pay me now” after delivery (fee 3%)" }] },
+  { id: "y4", carrier: "Iberia Express Cargo", delivery: "EX-23977", customer: "Barcelona Tech Distribution", amount: "€1,330", proof: true, invoice: true, status: "Paid", date: "Paid 28 Nov",
+    terms: "On delivery", customerDue: "24 Nov 2026", customerPaid: true, wants: "Pay now", fee: 0, funding: "Standard",
+    history: [{ when: "28 Nov", who: "David Klein", text: "Paid €1,330. Customer had already paid, so no fee" }] },
+  { id: "y5", carrier: "Pyrenees Freight", delivery: "EX-23950", customer: "Valencia Fresh Foods", amount: "€1,150", proof: true, invoice: true, status: "Failed", date: "Tried 29 Nov", reason: "Bank rejected: account number not valid",
+    terms: "30 days", customerDue: "21 Dec 2026", customerPaid: false, wants: "Wait", fee: 0 },
+  { id: "y6", carrier: "TransEuropa Logistics", delivery: "EX-23941", customer: "Iberia Pharma Labs", amount: "€920", proof: true, invoice: true, status: "With Transcash", date: "Delivered 3 Dec",
+    terms: "30 days", customerDue: "05 Jan 2027", customerPaid: false, wants: "Pay now", fee: 2.5, funding: "Transcash", tc: "Offer", approvals: ["David Klein"],
+    history: [{ when: "Today 09:14", who: "Transcash", text: "Sent a financing offer: fee 2.5% (€23.00)" }, { when: "Today 08:40", who: "David Klein", text: "Sent the invoice and proof of delivery to Transcash" }, { when: "3 Dec 18:10", who: "TransEuropa Logistics", text: "Chose “Pay me now” after delivery" }] },
+  { id: "y7", carrier: "Lyon Rapide Transport", delivery: "EX-23933", customer: "Andalucía Olive Co.", amount: "€2,150", proof: true, invoice: true, status: "Paid Early", date: "Paid 1 Dec",
+    terms: "60 days", customerDue: "18 Jan 2027", customerPaid: false, wants: "Pay now", fee: 2.5, funding: "Transcash", tc: "Funded", approvals: ["Albert Flores", "David Klein"],
+    history: [{ when: "1 Dec 11:05", who: "Transcash", text: "Paid the carrier €2,096.25 (fee 2.5%). EXTRIA repays Transcash when the customer pays" }, { when: "1 Dec 10:30", who: "David Klein", text: "Accepted the Transcash offer: fee 2.5%" }] },
+  { id: "y8", carrier: "Pyrenees Freight", delivery: "EX-23928", customer: "Barcelona Tech Distribution", amount: "€780", proof: true, invoice: true, status: "Scheduled", date: "Delivered 19 Nov",
+    terms: "30 days", customerDue: "19 Dec 2026", customerPaid: false, wants: "Wait", fee: 0, approvals: ["David Klein"],
+    history: [{ when: "20 Nov", who: "David Klein", text: "Approved €780. Carrier chose to wait, payment planned for 19 Dec" }] },
 ]
+/** Money settings for early pay (Settings › Payments & Financing). */
+export const financeSettings = { extriaFee: 3, extriaBalance: 18400, autoRule: false, autoRuleMin: 5000, transcash: "Connected" }
 export const invoices = [
   { id: "i1", no: "INV-2026-1184", party: "Iberia Pharma Labs", kind: "Customer", amount: "€4,860", due: "10 Dec 2026", status: "Sent" },
   { id: "i2", no: "INV-2026-1171", party: "Valencia Fresh Foods", kind: "Customer", amount: "€12,410", due: "25 Nov 2026", status: "Overdue" },

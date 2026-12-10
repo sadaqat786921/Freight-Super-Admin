@@ -1,3 +1,4 @@
+import { payoutStore } from "@/phase2/store"
 import { useState } from "react"
 import { useNavigate, useParams } from "react-router"
 import { Camera, CheckCircle2, Clock, FileText, Languages, MapPin, MessageSquare, Mic, Paperclip, Phone, Send, Sparkles, Thermometer, Truck, UserPlus, XCircle } from "lucide-react"
@@ -186,6 +187,8 @@ function DeliveryDetailPage() {
               ["Carrier", d.carrier ? <Button className="font-semibold text-brand hover:underline" onClick={() => go(`/carriers/${carrierObj?.id}`)}>{d.carrier}</Button> : "Not assigned"],
               ["Driver", d.driver ? <Button className="font-semibold text-brand hover:underline" onClick={() => go(`/drivers/${slug(d.driver!)}`)}>{d.driver}</Button> : "Not added"],
               ["Van", d.van ? <Button className="font-semibold text-brand hover:underline" onClick={() => go(`/vans/${slug(d.van!)}`)}>{d.van}</Button> : "—"],
+              ["Customer pays", (() => { const po = payoutStore.get().find((x) => x.delivery === d.ref); return po ? (po.customerPaid ? "Paid" : `${po.terms} · due ${po.customerDue}`) : d.status === "Delivered" ? "—" : "On delivery" })()],
+              ["Carrier payout", (() => { const po = payoutStore.get().find((x) => x.delivery === d.ref); return po ? <Button className="font-semibold text-brand hover:underline" onClick={() => go(`/payments/payout/${po.id}?tab=pay`)}>{po.wants === "Pay now" ? "Pay now" : po.wants} · {po.status}</Button> : "After delivery" })()],
               ["Customer rating (company)", d.rating ? <span className="text-warning">{"★".repeat(d.rating.stars)}<span className="text-border">{"★".repeat(5 - d.rating.stars)}</span></span> : "—"],
             ]} />
           </Panel>

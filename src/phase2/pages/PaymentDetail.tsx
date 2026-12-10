@@ -1,13 +1,12 @@
 import { useState } from "react"
-import { useNavigate, useParams } from "react-router"
-import { Camera, CheckCircle2, Download, FileText, Mail, PauseCircle, RefreshCw, ShieldCheck, XCircle } from "lucide-react"
+import { useNavigate, useParams, useSearchParams } from "react-router"
+import { Banknote, Camera, Check, CheckCircle2, Download, FileText, Landmark, Mail, PauseCircle, RefreshCw, ShieldCheck, Wallet, XCircle } from "lucide-react"
 import Text from "@/components/ui/Text"
 import { AIBox, Btn, DetailShell, Field, KV, Modal, Panel, Status, Timeline, inputCls, useToast } from "@/phase2/ui"
 import { carriers, deliveries } from "@/phase2/data"
-import { invoiceStore, now, payoutStore } from "@/phase2/store"
+import { afterApproval, amountOf, eur, feeOf, financeStore, invoiceStore, now, payoutStore } from "@/phase2/store"
 import { useAppSelector } from "@/hooks/store"
 
-const amountOf = (s: string) => Number(s.replace(/[^0-9.]/g, ""))
 const SECOND_APPROVAL_FROM = 2000
 
 export default function PaymentDetail() {
@@ -22,8 +21,11 @@ function PayoutPage() {
   const p = list.find((x) => x.id === id)
   const viewAs = useAppSelector((s) => s.ui.viewAs)
   const me = viewAs === "Admin" ? "Albert Flores" : "David Klein"
-  const [tab, setTab] = useState("check")
+  const [params] = useSearchParams()
+  const [tab, setTab] = useState(params.get("tab") || "check")
   const [hold, setHold] = useState(false)
+  const [fund, setFund] = useState<"" | "EXTRIA" | "Transcash">("")
+  const fin = financeStore.use()
   const [reason, setReason] = useState("Proof of delivery is missing")
   const [toast, show] = useToast()
   if (!p) return <NotFound onBack={() => go("/payments")} />
@@ -49,8 +51,13 @@ function PayoutPage() {
       show("First approval saved. A second person must approve amounts of €2,000 or more.")
       return
     }
-    update({ status: "Paid", approvals: [...approvals, me] }, `Approved ${p.amount}. Payment provider is sending the money`)
-    show("Approved. The payment provider is sending the money.")
+    const next = afterApproval(p)
+    const text = next.status === "Paid" ? "Customer has already paid, so the carrier is paid now with no fee"
+      : next.status === "Choose Funding" ? "Carrier wants to be paid now. Choose: EXTRIA balance or Transcash"
+      : `Carrier chose to wait. Full amount is paid on ${p.customerDue}`
+    update({ ...next, approvals: [...approvals, me] }, `Approved ${p.amount}. ${text}`)
+    show(next.status === "Choose Funding" ? "Approved. Now choose who pays the carrier early." : next.status === "Paid" ? "Approved. The payment provider is sending the money." : `Approved. Payment planned for ${p.customerDue}.`)
+    if (next.status === "Choose Funding") setTab("pay")
   }
 
   return (
@@ -59,7 +66,7 @@ function PayoutPage() {
       onBack={() => go("/payments")}
       crumb={`Payout · ${p.delivery}`}
       status={<Status value={p.status} />}
-      tabs={[["check", "Check & Approve"], ["proof", "Proof & Invoice"], ["history", "History"]]}
+      tabs={[["check", "Check & Approve"], ["pay", "How It’s Paid"], ["proof", "Proof & Invoice"], ["history", "History"]]}
       tab={tab}
       setTab={setTab}
       actions={
@@ -74,6 +81,28 @@ function PayoutPage() {
           )}
           {p.status === "On Hold" && <Btn onClick={() => { update({ status: "Ready to Approve", reason: undefined }, "Released from hold"); show("Released from hold") }}>Release Hold</Btn>}
           {p.status === "Failed" && <Btn icon={<RefreshCw size={14} />} onClick={() => { update({ status: "Paid" }, "Carrier updated bank details. Payment sent again"); show("Payment sent again") }}>Retry Payment</Btn>}
+          {p.status === "Choose Funding" && (
+            <>
+              <Btn kind="outline" icon={<Landmark size={14} />} onClick={() => setFund("Transcash")}>Finance with Transcash</Btn>
+              <Btn kind="success" icon={<Wallet size={14} />} onClick={() => setFund("EXTRIA")}>Pay from EXTRIA Balance</Btn>
+            </>
+          )}
+          {p.status === "With Transcash" && p.tc === "Sent" && <Btn onClick={() => { update({ tc: "Offer", fee: 2.5 }, "Transcash sent a financing offer: fee 2.5%"); show("Transcash offer received: fee 2.5%") }}>Check Transcash Offer</Btn>}
+          {p.status === "With Transcash" && p.tc === "Offer" && (
+            <>
+              <Btn kind="outline" onClick={() => { update({ status: "Choose Funding", funding: undefined, tc: undefined, fee: fin.extriaFee }, "Rejected the Transcash offer. Back to choose who pays"); show("Offer rejected. Choose again.") }}>Reject Offer</Btn>
+              <Btn kind="success" onClick={() => { update({ status: "Paid Early", tc: "Funded" }, `Accepted the Transcash offer. Transcash paid the carrier ${eur(amountOf(p.amount) - feeOf(p))}`); show("Offer accepted. Transcash pays the carrier now.") }}>Accept Offer ({p.fee}%)</Btn>
+            </>
+          )}
+          {p.status === "Paid Early" && (
+            <Btn kind="success" icon={<Banknote size={14} />} onClick={() => {
+              const tcPart = p.funding === "Transcash"
+              update({ status: "Paid", customerPaid: true, tc: tcPart ? "Repaid" : p.tc }, tcPart ? `Customer paid. ${p.amount} sent back to Transcash` : `Customer paid. ${eur(feeOf(p))} fee kept by EXTRIA`)
+              if (!tcPart) financeStore.set((f) => ({ ...f, extriaBalance: f.extriaBalance + amountOf(p.amount) }))
+              show(tcPart ? "Customer paid. Transcash repaid." : "Customer paid. Money back in the EXTRIA balance.")
+            }}>Customer Paid</Btn>
+          )}
+          {p.status === "Scheduled" && <Btn kind="success" icon={<Banknote size={14} />} onClick={() => { update({ status: "Paid", customerPaid: true, funding: "Standard" }, `Customer paid. Full ${p.amount} sent to the carrier`); show("Customer paid. Carrier paid in full.") }}>Customer Paid · Pay Carrier</Btn>}
         </>
       }
       header={
@@ -132,6 +161,8 @@ function PayoutPage() {
         </div>
       )}
 
+      {tab === "pay" && <PayPlan p={p} />}
+
       {tab === "proof" && (
         <div className="grid grid-cols-3 gap-5">
           <div className="flex h-52 flex-col items-center justify-center gap-2 rounded-2xl bg-neutral-bg text-muted"><Camera size={28} /><Text className="text-xs">Delivery photo</Text></div>
@@ -150,6 +181,38 @@ function PayoutPage() {
         ]} />
       )}
 
+      {fund && (
+        <Modal
+          title={fund === "EXTRIA" ? "Pay the carrier from the EXTRIA balance" : "Finance this payout with Transcash"}
+          sub={fund === "EXTRIA" ? "EXTRIA pays now and keeps the fee. The customer’s payment comes back to the EXTRIA balance." : "Transcash pays the carrier now and keeps its fee. The customer’s payment repays Transcash."}
+          onClose={() => setFund("")}
+          footer={<><Btn kind="outline" onClick={() => setFund("")}>Cancel</Btn><Btn kind="success" onClick={() => {
+            if (fund === "EXTRIA") {
+              const net = amountOf(p.amount) - (amountOf(p.amount) * fin.extriaFee) / 100
+              update({ status: "Paid Early", funding: "EXTRIA", fee: fin.extriaFee }, `Paid the carrier ${eur(net)} from the EXTRIA balance. Fee ${fin.extriaFee}% kept by EXTRIA`)
+              financeStore.set((f) => ({ ...f, extriaBalance: f.extriaBalance - net }))
+              show("Paid from the EXTRIA balance. Saved in History.")
+            } else {
+              update({ status: "With Transcash", funding: "Transcash", tc: "Sent" }, "Sent the invoice and proof of delivery to Transcash")
+              show("Sent to Transcash. Their offer appears here.")
+            }
+            setFund("")
+          }}>Confirm</Btn></>}>
+          <KV cols={1} items={fund === "EXTRIA" ? [
+            ["Carrier amount", p.amount],
+            [`Fee (${fin.extriaFee}%) kept by EXTRIA`, eur((amountOf(p.amount) * fin.extriaFee) / 100)],
+            ["Carrier receives now", eur(amountOf(p.amount) - (amountOf(p.amount) * fin.extriaFee) / 100)],
+            ["EXTRIA balance after", eur(fin.extriaBalance - (amountOf(p.amount) - (amountOf(p.amount) * fin.extriaFee) / 100))],
+            ["Customer pays EXTRIA", `${p.terms} · due ${p.customerDue}`],
+          ] : [
+            ["Carrier amount", p.amount],
+            ["Sent to Transcash", "Invoice + proof of delivery + customer due date"],
+            ["Fee", "Transcash sends an offer (for example 2.5%). You accept or reject it"],
+            ["Customer pays", `${p.terms} · due ${p.customerDue} → repays Transcash`],
+          ]} />
+        </Modal>
+      )}
+
       {hold && (
         <Modal title="Put this payout on hold" sub="The carrier sees the reason in their app and can reply." onClose={() => setHold(false)}
           footer={<><Btn kind="outline" onClick={() => setHold(false)}>Cancel</Btn><Btn kind="danger" onClick={() => { update({ status: "On Hold", reason }, `Put on hold: ${reason}`); setHold(false); show("On hold. The carrier sees the reason.") }}>Put On Hold</Btn></>}>
@@ -165,6 +228,55 @@ function PayoutPage() {
       )}
       {toast}
     </DetailShell>
+  )
+}
+
+/** The money plan for one payout: customer side, carrier choice, who pays early, and every step. */
+function PayPlan({ p }: { p: ReturnType<typeof payoutStore.get>[number] }) {
+  const fee = feeOf(p)
+  const net = amountOf(p.amount) - fee
+  const early = p.wants === "Pay now" && !(p.funding === "Standard")
+  const steps: [string, string, boolean][] = [
+    ["Delivered", p.date, true],
+    ["Checked and approved", (p.approvals || []).join(", ") || "Waiting", !["Ready to Approve", "On Hold"].includes(p.status)],
+    ["Carrier choice", p.wants === "Pay now" ? "Pay me now" : p.wants === "Wait" ? `Wait until ${p.customerDue}` : "Not chosen yet", p.wants !== "Not chosen yet"],
+    ...(early ? [["Who pays early", p.funding === "EXTRIA" ? "EXTRIA balance" : p.funding === "Transcash" ? (p.tc === "Sent" ? "Transcash · waiting for offer" : p.tc === "Offer" ? `Transcash · offer ${p.fee}%` : "Transcash") : "Finance decides", !!p.funding && p.tc !== "Sent" && p.tc !== "Offer"] as [string, string, boolean]] : []),
+    ["Carrier paid", ["Paid Early", "Paid"].includes(p.status) ? eur(p.status === "Paid" && !early ? amountOf(p.amount) : net) : "Not yet", ["Paid Early", "Paid"].includes(p.status)],
+    ["Customer paid", p.customerPaid ? "Received" : `Due ${p.customerDue}`, p.customerPaid],
+    ...(p.funding === "Transcash" ? [["Transcash repaid", p.tc === "Repaid" ? "Done" : "When the customer pays", p.tc === "Repaid"] as [string, string, boolean]] : []),
+  ]
+  return (
+    <div className="flex flex-col gap-5">
+      <div className="flex items-start gap-0 rounded-2xl border border-border p-5">
+        {steps.map(([t, sub, done], i) => (
+          <div key={t} className="flex flex-1 flex-col items-center text-center">
+            <div className="flex w-full items-center">
+              <div className={`h-0.5 flex-1 ${i === 0 ? "opacity-0" : done ? "bg-success" : "bg-border"}`} />
+              <div className={`flex h-8 w-8 shrink-0 items-center justify-center rounded-full text-xs font-bold ${done ? "bg-success text-white" : "border-2 border-border bg-white text-muted"}`}>{done ? <Check size={15} /> : i + 1}</div>
+              <div className={`h-0.5 flex-1 ${i === steps.length - 1 ? "opacity-0" : steps[i + 1][2] ? "bg-success" : "bg-border"}`} />
+            </div>
+            <Text className="mt-2 px-1 text-xs font-bold text-heading">{t}</Text>
+            <Text className="px-1 text-xs text-muted">{sub}</Text>
+          </div>
+        ))}
+      </div>
+      <div className="grid grid-cols-3 gap-5">
+        <Panel title="Customer" className="border border-border shadow-none!">
+          <KV cols={1} items={[["Customer", p.customer], ["Chose to pay", p.terms], ["Due date", p.customerDue], ["Status", <Status value={p.customerPaid ? "Paid" : "Waiting"} />]]} />
+        </Panel>
+        <Panel title="Carrier" className="border border-border shadow-none!">
+          <KV cols={1} items={[["Carrier", p.carrier], ["Chose", p.wants === "Pay now" ? "Pay me now" : p.wants], ["Amount", p.amount], ["Fee", p.fee && early ? `${p.fee}% · ${eur(fee)}` : "No fee"], ["Carrier receives", eur(early ? net : amountOf(p.amount))]]} />
+        </Panel>
+        <Panel title="EXTRIA" className="border border-border shadow-none!">
+          <KV cols={1} items={[
+            ["Paid by", p.funding === "EXTRIA" ? "EXTRIA balance" : p.funding === "Transcash" ? "Transcash" : p.funding === "Standard" ? "Standard payment" : "Not decided"],
+            ["Fee goes to", p.funding === "EXTRIA" ? "EXTRIA" : p.funding === "Transcash" ? "Transcash" : "—"],
+            ["Owed to Transcash", p.funding === "Transcash" && p.tc !== "Repaid" ? p.amount : "—"],
+          ]} />
+          <Text className="mt-3 text-xs text-muted">{p.status === "Choose Funding" ? "Choose at the top: EXTRIA balance or Transcash." : "Every step is saved in History."}</Text>
+        </Panel>
+      </div>
+    </div>
   )
 }
 

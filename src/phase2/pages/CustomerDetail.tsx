@@ -3,7 +3,7 @@ import { useNavigate, useParams } from "react-router"
 import { BadgeCheck, FileText, Mail, Plus, ShieldAlert, Upload } from "lucide-react"
 import Text from "@/components/ui/Text"
 import {
-  AIBox, Btn, Check, DataTable, DetailShell, Initials, KV, Modal, Panel, Row, Status, SubTitle, Td, Timeline, TwoLine, useToast,
+  AIBox, Btn, Check, DataTable, DetailShell, Field, Initials, KV, Modal, Panel, Row, Status, SubTitle, Td, Timeline, TwoLine, inputCls, useToast,
 } from "@/phase2/ui"
 import { customers, deliveries, invoices } from "@/phase2/data"
 
@@ -30,6 +30,11 @@ function CustomerDetailPage() {
   const [c, setC] = useState(base)
   const [tab, setTab] = useState("overview")
   const [ask, setAsk] = useState(false)
+  const [terms, setTerms] = useState({ allowed: ["On delivery", "30 days", "60 days"], limit: "€25,000" })
+  const [termsOpen, setTermsOpen] = useState(false)
+  const [log, setLog] = useState<{ when: string; who: string; text: string; color?: string }[]>([])
+  const addLog = (text: string) => setLog((l) => [{ when: "Just now", who: "Albert Flores", text, color: "var(--color-purple)" }, ...l])
+  const [draftTerms, setDraftTerms] = useState(terms)
   const [toast, show] = useToast()
   const myDeliveries = deliveries.filter((d) => d.customerId === c.id)
   const myInvoices = invoices.filter((i) => i.party === c.company)
@@ -126,6 +131,10 @@ function CustomerDetailPage() {
             <Panel title="From the Pipeline" className="border border-border shadow-none!">
               <KV cols={1} items={[["Deal won", c.wonOn], ["Deal value", c.dealValue], ["Invitation", c.status === "Invited" ? "Sent, not opened yet" : `Accepted ${c.since}`]]} />
               <Btn kind="ghost" className="mt-4 px-0" onClick={() => go("/pipeline")}>Open the deal →</Btn>
+            </Panel>
+            <Panel title="Payment terms" className="border border-border shadow-none!" right={<Btn kind="ghost" onClick={() => setTermsOpen(true)}>Edit</Btn>}>
+              <KV cols={1} items={[["Customer can choose", terms.allowed.join(" · ")], ["Credit limit", terms.limit], ["Open balance", c.balance], ["Late payment", "Overdue warning + AI reminder"]]} />
+              <Text className="mt-3 text-xs text-muted">The customer picks one option for each delivery when they book it.</Text>
             </Panel>
             <Panel title="Goods they ship" className="border border-border shadow-none!">
               <div className="flex flex-wrap gap-2">
@@ -258,6 +267,7 @@ function CustomerDetailPage() {
       {tab === "history" && (
         <Timeline
           items={[
+            ...log,
             { when: "Today 09:12", who: "Laura Méndez", text: "Requested delivery EX-24081 (Pharma, 12 pallets)" },
             { when: c.since, who: "ID-check tool", text: "KYC / KYB result: " + (verified ? "Passed" : c.kyc), color: "var(--color-success)" },
             { when: c.since, who: c.contact, text: "Signed up from the invitation link" },
@@ -277,6 +287,20 @@ function CustomerDetailPage() {
           <div className="flex flex-col gap-3">
             <div className="flex items-start gap-2 rounded-xl bg-warning-bg p-3 text-sm text-shade-92400e"><ShieldAlert size={16} className="mt-0.5 shrink-0" />The account stays in "Verifying" until the new papers pass.</div>
             <textarea defaultValue={c.kyc === "Needs Review" ? "Please retake the selfie in good light, without glasses, holding your ID next to your face." : "Please upload a company registration extract dated within the last 3 months."} className="h-28 w-full rounded-xl border border-border p-3 text-sm outline-none focus:border-brand" />
+          </div>
+        </Modal>
+      )}
+      {termsOpen && (
+        <Modal title="Payment terms" sub="What this customer may choose when booking a delivery." onClose={() => setTermsOpen(false)}
+          footer={<><Btn kind="outline" onClick={() => setTermsOpen(false)}>Cancel</Btn><Btn onClick={() => { setTerms(draftTerms); setTermsOpen(false); addLog(`Changed payment terms: ${draftTerms.allowed.join(", ")} · credit limit ${draftTerms.limit}`); show("Payment terms saved. Saved in History.") }}>Save</Btn></>}>
+          <div className="flex flex-col gap-3">
+            {["On delivery", "30 days", "60 days"].map((o) => (
+              <label key={o} className="flex items-center gap-3 rounded-lg border border-border px-3 py-2.5 text-sm text-heading">
+                <input type="checkbox" checked={draftTerms.allowed.includes(o)} onChange={(e) => setDraftTerms({ ...draftTerms, allowed: e.target.checked ? [...draftTerms.allowed, o] : draftTerms.allowed.filter((x) => x !== o) })} />
+                {o}
+              </label>
+            ))}
+            <Field label="Credit limit"><input className={inputCls} value={draftTerms.limit} onChange={(e) => setDraftTerms({ ...draftTerms, limit: e.target.value })} /></Field>
           </div>
         </Modal>
       )}
