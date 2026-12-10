@@ -287,7 +287,7 @@ export function FinancingSettings() {
         <Text className="text-sm text-muted">EXTRIA balance: €{fin.extriaBalance.toLocaleString()}</Text>
         <Status value={fin.transcash} />
       </div>
-      <AIBox title="Who decides">Admin or Finance decides for each payout: pay from the EXTRIA balance or finance with Transcash. The AI only suggests, based on the balance and the customer’s payment history.</AIBox>
+      <AIBox title="Who decides">Finance decides for each payout: pay from the EXTRIA balance or finance with Transcash. The AI only suggests, based on the balance and the customer’s payment history.</AIBox>
       {toast}
     </div>
   )

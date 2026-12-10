@@ -240,7 +240,7 @@ function PayPlan({ p }: { p: ReturnType<typeof payoutStore.get>[number] }) {
     ["Delivered", p.date, true],
     ["Checked and approved", (p.approvals || []).join(", ") || "Waiting", !["Ready to Approve", "On Hold"].includes(p.status)],
     ["Carrier choice", p.wants === "Pay now" ? "Pay me now" : p.wants === "Wait" ? `Wait until ${p.customerDue}` : "Not chosen yet", p.wants !== "Not chosen yet"],
-    ...(early ? [["Who pays early", p.funding === "EXTRIA" ? "EXTRIA balance" : p.funding === "Transcash" ? (p.tc === "Sent" ? "Transcash · waiting for offer" : p.tc === "Offer" ? `Transcash · offer ${p.fee}%` : "Transcash") : "Admin or Finance decides", !!p.funding && p.tc !== "Sent" && p.tc !== "Offer"] as [string, string, boolean]] : []),
+    ...(early ? [["Who pays early", p.funding === "EXTRIA" ? "EXTRIA balance" : p.funding === "Transcash" ? (p.tc === "Sent" ? "Transcash · waiting for offer" : p.tc === "Offer" ? `Transcash · offer ${p.fee}%` : "Transcash") : "Finance decides", !!p.funding && p.tc !== "Sent" && p.tc !== "Offer"] as [string, string, boolean]] : []),
     ["Carrier paid", ["Paid Early", "Paid"].includes(p.status) ? eur(p.status === "Paid" && !early ? amountOf(p.amount) : net) : "Not yet", ["Paid Early", "Paid"].includes(p.status)],
     ["Customer paid", p.customerPaid ? "Received" : `Due ${p.customerDue}`, p.customerPaid],
     ...(p.funding === "Transcash" ? [["Transcash repaid", p.tc === "Repaid" ? "Done" : "When the customer pays", p.tc === "Repaid"] as [string, string, boolean]] : []),

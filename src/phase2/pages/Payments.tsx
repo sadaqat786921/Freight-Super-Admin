@@ -111,9 +111,9 @@ export default function Payments() {
             <Panel title="Rule">
               <div className="flex items-center justify-between gap-3">
                 <Text className="text-sm text-heading">Use EXTRIA balance first when it is above {eur(fin.autoRuleMin)}</Text>
-                <Toggle on={fin.autoRule} onChange={(v) => { financeStore.set((f) => ({ ...f, autoRule: v })); show(v ? "Rule on: EXTRIA balance is suggested first. Saved in History." : "Rule off: Admin or Finance decides each time. Saved in History.") }} />
+                <Toggle on={fin.autoRule} onChange={(v) => { financeStore.set((f) => ({ ...f, autoRule: v })); show(v ? "Rule on: EXTRIA balance is suggested first. Saved in History." : "Rule off: Finance decides each time. Saved in History.") }} />
               </div>
-              <Text className="mt-2 text-xs text-muted">{fin.autoRule ? "The AI suggests the EXTRIA balance first. A person still confirms." : "Admin or Finance decides for each payout."}</Text>
+              <Text className="mt-2 text-xs text-muted">{fin.autoRule ? "The AI suggests the EXTRIA balance first. A person still confirms." : "Finance decides for each payout."}</Text>
             </Panel>
           </div>
           <DataTable head={["Carrier", "Delivery", "Amount", "Fee", "Customer pays", "Paid by", "Transcash", "Status"]} isEmpty={early.length === 0} empty="No early pay requests.">
