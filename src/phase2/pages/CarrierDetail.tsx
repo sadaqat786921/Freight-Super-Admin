@@ -1,6 +1,7 @@
 import { useState } from "react"
 import { useNavigate, useParams } from "react-router"
 import { BadgeCheck, FileText, Mail, Pause, Play, Plus, Star } from "lucide-react"
+import { CallButton } from "@/phase2/CallBar"
 import Text from "@/components/ui/Text"
 import {
   AIBox, Bar, Btn, Check, DataTable, DetailShell, Field, Initials, KV, Modal, Panel, Row, Status, SubTitle, Td, Timeline, TwoLine, inputCls, useToast,
@@ -46,6 +47,7 @@ function CarrierDetailPage() {
       tabs={tabs}
       actions={
         <>
+          <CallButton label={`Call ${c.owner.split(" ")[0]}`} who={c.owner} org={c.company} role="Carrier" phone="+34 9•• ••• 210" delivery="—" />
           {c.status === "Invited" && <Btn kind="outline" icon={<Mail size={14} />} onClick={() => show("Invitation sent again to " + c.ownerEmail)}>Resend Invitation</Btn>}
           {c.status === "Verifying" && (
             <Btn kind="success" icon={<BadgeCheck size={15} />} onClick={() => { setC({ ...c, kyc: "Passed", status: "Active" }); show("Carrier activated. They now appear in AI suggestions.") }}>

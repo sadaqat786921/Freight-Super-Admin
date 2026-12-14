@@ -365,6 +365,36 @@ export const calls = [
   { id: "p4", who: "Pablo Ortega", org: "Valencia Fresh Foods", dir: "Incoming", topic: "Wants to change delivery address", delivery: "EX-24082", length: "2:31", outcome: "Sent to a person", time: "11:10", summary: "Customer asked to change the drop-off address. AI cannot change addresses, so the call was sent to Support.", lang: "Spanish" },
 ]
 
+/* ---------- Team calls (made or answered by a person, through the calling service) ---------- */
+export type TeamCall = {
+  id: string; kind: "Team"; who: string; org: string; role: string; by: string; dir: "Incoming" | "Outgoing"
+  via: "Platform" | "Customer app" | "Carrier app" | "Driver app"; topic: string; delivery: string; length: string; time: string; lang: string
+  outcome: "Completed" | "No answer" | "Missed"; summary: string; actions: string[]; lines: [string, string][]
+  history: { when: string; who: string; text: string }[]
+}
+export const teamCalls: TeamCall[] = [
+  { id: "tc1", kind: "Team", who: "Laura Méndez", org: "Iberia Pharma Labs", role: "Customer", by: "Elena Ruiz", dir: "Outgoing", via: "Platform", topic: "Temperature log for EX-24081", delivery: "EX-24081", length: "3:12", time: "10:05", lang: "English", outcome: "Completed",
+    summary: "Elena explained the temperature stayed at 4 °C all trip. Laura asked for the temperature log as a PDF after delivery. Elena agreed.",
+    actions: ["Send the temperature log PDF after delivery"],
+    lines: [["System", "This call is recorded."], ["Elena", "Hello Laura, this is Elena from EXTRIA about EX-24081."], ["Laura", "Hi Elena. Is the temperature still fine?"], ["Elena", "Yes, 4 °C since pickup. Arrival is 16:05."], ["Laura", "Great. Can you send me the temperature log after delivery?"], ["Elena", "Of course, I will send the PDF."]],
+    history: [{ when: "10:05", who: "Elena Ruiz", text: "Called Laura Méndez from the platform (3:12)" }, { when: "10:09", who: "AI Helper", text: "Wrote the transcript and summary" }] },
+  { id: "tc2", kind: "Team", who: "Marc Vidal", org: "TransEuropa Logistics", role: "Carrier", by: "David Klein", dir: "Incoming", via: "Carrier app", topic: "Why is my payout on hold?", delivery: "EX-23990", length: "4:40", time: "09:18", lang: "Spanish", outcome: "Completed",
+    summary: "Marc asked why the €2,410 payout is on hold. David explained the receiver's signature is missing on the proof of delivery. Marc will ask the driver to upload the signed copy today.",
+    actions: ["Check the signed proof of delivery when uploaded", "Release the payout after the check"],
+    lines: [["System", "This call is recorded."], ["Marc", "Hola, why is EX-23990 still on hold?"], ["David", "The receiver's signature is missing on the proof of delivery."], ["Marc", "I will ask the driver to upload it today."], ["David", "Thank you. We pay as soon as it is checked."]],
+    history: [{ when: "09:18", who: "Marc Vidal", text: "Called EXTRIA from the carrier app" }, { when: "09:18", who: "David Klein", text: "Answered (4:40)" }, { when: "09:23", who: "AI Helper", text: "Translated, wrote the transcript and summary" }] },
+  { id: "tc3", kind: "Team", who: "Carlos Romero", org: "Iberia Express Cargo", role: "Driver", by: "Raúl Campos", dir: "Incoming", via: "Driver app", topic: "Gate closed at Lyon", delivery: "EX-24081", length: "1:55", time: "08:47", lang: "Spanish", outcome: "Completed",
+    summary: "Carlos said the back gate at Lyon Distribution Centre is closed for works. Raúl told him to use the front gate. Raúl will update the Site Information.",
+    actions: ["Update Site Information for Lyon Distribution Centre"],
+    lines: [["System", "This call is recorded."], ["Carlos", "The back gate in Lyon is closed."], ["Raúl", "Use the front gate on Rue de l’Industrie. I will update the site notes."], ["Carlos", "OK, thanks."]],
+    history: [{ when: "08:47", who: "Carlos Romero", text: "Called EXTRIA from the driver app" }, { when: "08:47", who: "Raúl Campos", text: "Answered (1:55)" }] },
+  { id: "tc4", kind: "Team", who: "Pablo Ortega", org: "Valencia Fresh Foods", role: "Customer", by: "Sofia Marin", dir: "Incoming", via: "Customer app", topic: "Missed call", delivery: "EX-24082", length: "0:00", time: "08:02", lang: "Spanish", outcome: "Missed",
+    summary: "Pablo called from the customer app and nobody answered. A call-back task was created for Support.",
+    actions: ["Call Pablo back"],
+    lines: [],
+    history: [{ when: "08:02", who: "Pablo Ortega", text: "Called EXTRIA from the customer app. Not answered" }, { when: "08:02", who: "System", text: "Call-back task created for Support" }] },
+]
+
 /* ---------- Support tickets ---------- */
 export const tickets = [
   { id: "t1", from: "Pablo Ortega", org: "Valencia Fresh Foods", type: "Customer", subject: "Change drop-off address for EX-24082", delivery: "EX-24082", waiting: "18 min", priority: "High", status: "Open", ai: "Customer wants the Milan drop-off moved to a second warehouse 12 km away. AI could not change the address because it changes the price." },

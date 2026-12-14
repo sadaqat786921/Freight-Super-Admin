@@ -1,6 +1,7 @@
 import { useState } from "react"
 import { useNavigate, useParams } from "react-router"
 import { BadgeCheck, FileText, Mail, Plus, ShieldAlert, Upload } from "lucide-react"
+import { CallButton } from "@/phase2/CallBar"
 import Text from "@/components/ui/Text"
 import {
   AIBox, Btn, Check, DataTable, DetailShell, Field, Initials, KV, Modal, Panel, Row, Status, SubTitle, Td, Timeline, TwoLine, inputCls, useToast,
@@ -56,6 +57,7 @@ function CustomerDetailPage() {
       tabs={tabs}
       actions={
         <>
+          <CallButton label={`Call ${c.contact.split(" ")[0]}`} who={c.contact} org={c.company} role="Customer" phone={c.phone} delivery="—" />
           {c.status === "Invited" && (
             <Btn kind="outline" icon={<Mail size={14} />} onClick={() => show("Invitation sent again to " + c.email)}>Resend Invitation</Btn>
           )}

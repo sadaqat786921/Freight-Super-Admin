@@ -3,12 +3,13 @@ import { useState } from "react"
 import { useNavigate, useParams } from "react-router"
 import { Ban, Camera, CheckCircle2, LifeBuoy, PenLine, Clock, FileText, Languages, MapPin, MessageSquare, Mic, Paperclip, Phone, Send, Sparkles, Thermometer, Truck, UserPlus, XCircle } from "lucide-react"
 import { LiveMap } from "@/phase2/map"
+import { CallButton } from "@/phase2/CallBar"
 import Text from "@/components/ui/Text"
 import Button from "@/components/ui/Button"
 import {
   AIBox, Bar, Btn, DetailShell, Field, Initials, KV, Modal, Panel, Status, SubTitle, Timeline, TwoLine, inputCls, useToast,
 } from "@/phase2/ui"
-import { carrierSuggestions, carriers, deliveries, docRules, roomMessages, slug, trackState, tripStops } from "@/phase2/data"
+import { carrierSuggestions, carriers, deliveries, docRules, roomMessages, slug, trackState, tripStops, customers } from "@/phase2/data"
 import cn from "@/utils/cn"
 
 const roleColor: Record<string, [string, string, string]> = {
@@ -76,6 +77,8 @@ function DeliveryDetailPage() {
       setTab={setTab}
       actions={
         <>
+          <CallButton label="Call Customer" who={customers.find((x) => x.id === d.customerId)?.contact || d.customer} org={d.customer} role="Customer" phone={customers.find((x) => x.id === d.customerId)?.phone || "Hidden"} delivery={d.ref} />
+          {d.driver && <CallButton label="Call Driver" who={d.driver} org={d.carrier || ""} role="Driver" phone="+34 6•• ••• 118" delivery={d.ref} />}
           {failed.length > 0 && <Btn kind="soft" onClick={() => show("Request sent to the customer in the Transport Room")}>Ask Customer for Document</Btn>}
           {d.status === "Waiting for Carrier" && tab !== "carrier" && <Btn onClick={() => setTab("carrier")}>Choose Carrier</Btn>}
           {d.carrier && !d.driver && <Btn icon={<UserPlus size={14} />} onClick={() => { setStep(1); setAddDriver(true) }}>Add Driver</Btn>}

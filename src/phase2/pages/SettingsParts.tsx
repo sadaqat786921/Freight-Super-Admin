@@ -236,6 +236,7 @@ const tools = [
   { name: "Accounting software", icon: Calculator, desc: "Exports invoices and payouts for the accountant", status: "Connected", note: "Last export 29 Nov" },
   { name: "GPS & maps", icon: MapPin, desc: "Live van location and arrival times", status: "Connected", note: "Updated every 60 s" },
   { name: "Phone line for AI calls", icon: Phone, desc: "Incoming and outgoing AI calls", status: "Connected", note: "+34 900 120 450" },
+  { name: "Calling service (team and app calls)", icon: Phone, desc: "Calls between the EXTRIA team and customers, carriers and drivers, with recording", status: "Connected", note: "Third-party provider · recording notice on" },
   { name: "Translation", icon: Languages, desc: "Transport Room messages and voice notes", status: "Connected", note: "11 languages" },
 ]
 

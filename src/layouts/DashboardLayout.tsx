@@ -16,6 +16,7 @@ import { navGroups, navItems, navBadges } from "@/mock/navigation"
 import Logo from "@/components/common/Logo"
 import Pill from "@/components/ui/Badge"
 import type { Page } from "@/types/navigation"
+import CallBar from "@/phase2/CallBar"
 
 export default function DashboardLayout() {
   const location = useLocation()
@@ -252,6 +253,7 @@ export default function DashboardLayout() {
 
         <main className="extria-content">
           <Outlet />
+          <CallBar />
         </main>
       </div>
     </div>
