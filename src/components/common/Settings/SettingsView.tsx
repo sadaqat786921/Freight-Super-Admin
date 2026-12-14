@@ -51,6 +51,8 @@ import type { SettingsSection } from "@/types/navigation"
 import type { User, WizardData, FlowState } from "@/types/Settings"
 import { defaultAccess, genPassword } from "@/utils/Settings"
 import { ROLE_INFO, ROLE_PRESETS } from "@/mock/Settings"
+import RolesGate, { securityLog, useRolesGate } from "@/phase2/RolesGate"
+import { Lock } from "lucide-react"
 import { AISettings, Automations, DocumentRules, FinancingSettings, PhaseTwoIntegrations } from "@/phase2/pages/SettingsParts"
 import SectionIcon from "@/components/common/Settings/SectionIcon"
 import Toggle from "@/components/ui/Switch"
@@ -89,6 +91,7 @@ export default function SettingsView({ data }: {} & { data: SettingsData }) {
   const visibleSections = sections.filter(
     (x) => viewAs === "Admin" || roleAccess.includes(partAccess[x.id] || "__admin_only"),
   )
+  const rolesGate = useRolesGate()
   const [activeSection, setActiveSection] = useState<SettingsSection>(
     (visibleSections.find((x) => x.id === searchParams.get("section"))?.id ||
       visibleSections[0]?.id ||
@@ -157,6 +160,7 @@ export default function SettingsView({ data }: {} & { data: SettingsData }) {
             >
               {active && <div className={cn("bg-brand!", "preserve-134")} />}
               {s.label}
+              {s.id === "users" && rolesGate.state !== "open" && <Lock size={13} className="ml-auto text-shade-9ca3af" />}
             </Button>
           )
         })}
@@ -166,6 +170,7 @@ export default function SettingsView({ data }: {} & { data: SettingsData }) {
       <div className="flex-1 overflow-auto p-6">
         {/* ─── USERS ─────────────────────────────────────────────────────── */}
         {activeSection === "users" && (
+          <RolesGate>
           <div className={cn("preserve-135")}>
             {/* Page header */}
             <div className="flex items-center justify-between mb-6">
@@ -415,6 +420,7 @@ export default function SettingsView({ data }: {} & { data: SettingsData }) {
               </Table>
             </div>
           </div>
+          </RolesGate>
         )}
 
         {/* EMAIL */}
@@ -970,6 +976,7 @@ export default function SettingsView({ data }: {} & { data: SettingsData }) {
                 </thead>
                 <tbody>
                   {[
+                    ...securityLog,
                     { ts: "Dec 10, 2026 11:20", user: "Raúl Campos", action: "Changed AI suggestion", detail: "AI suggested Iberia Express Cargo · Raúl chose Lyon Rapide Transport · Reason: customer asked for this carrier", ai: true },
                     { ts: "Dec 10, 2026 10:48", user: "Elena Ruiz", action: "Changed AI suggestion", detail: "AI suggested backup van 7310 HJP · Elena chose GH-588-KL · Reason: arrives 30 min sooner", ai: true },
                     { ts: "Dec 10, 2026 09:05", user: "Sofia Marin", action: "Edited AI message", detail: "AI draft to Valencia Fresh Foods · Sofia removed the new arrival time before sending", ai: true },

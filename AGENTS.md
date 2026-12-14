@@ -100,6 +100,7 @@ Delivery-network screens are in `src/phase2/`. The lead-generation screens are i
 
 ## Shared changes
 - **Sidebar** (`mock/navigation.ts`, `layouts/DashboardLayout.tsx`): grouped into Main, Sales, Network, Operations, Finance & Admin. The profile menu has **View as role**, which shows the sidebar for any of the 9 roles, and a link to the external apps.
+- **Users & Roles phone code** (`phase2/RolesGate.tsx`): Settings › Users & Roles is locked until a 6-digit code sent by SMS to the signed-in person's phone is entered (demo code 482193). It stays open for 15 minutes, with a Lock Now link. 3 wrong codes disable the section for 15 minutes and tell the account owner. Every attempt goes to the Audit Log.
 - **Users & Roles** (`mock/Settings.tsx`, `types/Settings.ts`, `utils/Settings.ts`, `validations/settings.ts`): there are 9 roles with ready-made presets (`ROLE_PRESETS`). Access switches now cover every Phase 2 section, and each Settings part has its own switch.
 - **Settings** (`components/common/Settings/SettingsView.tsx`): this adds the new parts **AI Settings** (jobs, helpers by role, what the AI may do, usage & cost limits, manual mode if the AI is down), **Automations** (with Emergency Stop), **Payments & Financing** and **Document Rules**, plus Phase 2 connections under Integrations. They are rendered from `phase2/pages/SettingsParts.tsx`.
 - **Pipeline**: Won shipper deals get an **Invite to Customer Portal** button, and Onboarded providers get **Invite to Carrier Portal**. Both use `phase2/InvitePortal.tsx`.
