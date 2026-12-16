@@ -1,5 +1,5 @@
 import { useState } from "react"
-import { useNavigate } from "react-router"
+import { useNavigate, useSearchParams } from "react-router"
 import { Send } from "lucide-react"
 import Text from "@/components/ui/Text"
 import TabsList from "@/components/ui/TabsList"
@@ -7,12 +7,24 @@ import TabsTrigger from "@/components/ui/TabsTrigger"
 import Tabs from "@/components/ui/Tabs"
 import { Bar, Btn, Chips, DataTable, Initials, Page, PageHead, Row, SearchBox, Stat, Status, Td, Toolbar, TwoLine } from "@/phase2/ui"
 import { bonuses, carriers } from "@/phase2/data"
+import { BRAND_RATE, eur2, updateDispute, useBrandDisputes, useBrandReqs, type BrandDispute } from "@/phase2/branding"
+import { Field, Modal, Panel, inputCls, useToast } from "@/phase2/ui"
 
 const statuses = ["All", "Invited", "Verifying", "Active", "Paused"] as const
 
 export default function Carriers() {
   const go = useNavigate()
-  const [view, setView] = useState("all")
+  const [params] = useSearchParams()
+  const [view, setView] = useState(params.get("view") || "all")
+  const reqs = useBrandReqs()
+  const disputes = useBrandDisputes()
+  const [rq, setRq] = useState<"Waiting for you" | "In progress" | "Done">("Waiting for you")
+  const [dsp, setDsp] = useState<BrandDispute | null>(null)
+  const [addKm, setAddKm] = useState("")
+  const [answer, setAnswer] = useState("")
+  const [toast, show] = useToast()
+  const waiting = reqs.filter((r) => r.status === "Applied" || r.status === "Photos sent")
+  const reqList = reqs.filter((r) => (rq === "Waiting for you" ? waiting.includes(r) : rq === "In progress" ? r.status === "Approved" || r.status === "Wrap booked" : r.status === "Branded" || r.status === "Declined"))
   const [q, setQ] = useState("")
   const [st, setSt] = useState<(typeof statuses)[number]>("All")
   const counts = Object.fromEntries(statuses.map((s) => [s, s === "All" ? carriers.length : carriers.filter((c) => c.status === s).length]))
@@ -31,7 +43,7 @@ export default function Carriers() {
         <Stat label="Active carriers" value={counts.Active} sub="Receiving job offers" subColor="var(--color-success)" />
         <Stat label="In verification" value={verification.length} sub="1 needs a person to review" subColor="var(--color-shade-d97706)" />
         <Stat label="Average score" value="89" sub="+2 vs last month" subColor="var(--color-success)" />
-        <Stat label="Branding Partners" value={carriers.filter((c) => c.partner).length} sub="Vans with EXTRIA branding" subColor="var(--color-purple)" />
+        <Stat label="Branding Partners" value={carriers.filter((c) => c.partner).length} sub={waiting.length ? `${waiting.length} requests waiting for you` : "Vans with EXTRIA branding"} subColor="var(--color-purple)" onClick={() => setView(waiting.length ? "requests" : "partners")} />
       </div>
       <Tabs value={view} onValueChange={setView}>
         <TabsList>
@@ -39,6 +51,7 @@ export default function Carriers() {
           <TabsTrigger value="verify">Verification ({verification.length})</TabsTrigger>
           <TabsTrigger value="cards">Report Cards</TabsTrigger>
           <TabsTrigger value="partners">Branding Partners</TabsTrigger>
+          <TabsTrigger value="requests">Branding Requests ({waiting.length})</TabsTrigger>
         </TabsList>
       </Tabs>
 
@@ -128,8 +141,61 @@ export default function Carriers() {
               </Row>
             ))}
           </DataTable>
+          <Panel title={`Statement disputes (${disputes.filter((d) => d.status === "Open").length} open)`}>
+            {disputes.length === 0 && <Text className="py-4 text-sm text-muted">No disputes.</Text>}
+            {disputes.map((d) => (
+              <div key={d.id} className="flex items-center gap-4 border-b border-neutral-bg py-3 last:border-0">
+                <div className="min-w-0 flex-1">
+                  <Text className="text-sm font-bold text-heading">{d.carrier} · {d.month} · {d.van}</Text>
+                  <Text className="text-xs text-muted">“{d.text}”</Text>
+                  {d.answer && <Text className="mt-1 text-xs text-body"><b>Answer:</b> {d.answer}</Text>}
+                </div>
+                <Status value={d.status} />
+                {d.status === "Open" && <Btn kind="soft" onClick={() => { setDsp(d); setAddKm(""); setAnswer("") }}>Review</Btn>}
+              </div>
+            ))}
+          </Panel>
         </>
       )}
+
+      {view === "requests" && (
+        <>
+          <Text className="text-sm text-muted">Carriers apply to put EXTRIA branding on a van. Check the van and the report card, approve and book the wrap, then confirm the photos. Kilometres count from the day you confirm.</Text>
+          <Toolbar>
+            <Chips options={["Waiting for you", "In progress", "Done"] as const} value={rq} onChange={setRq}
+              counts={{ "Waiting for you": waiting.length, "In progress": reqs.filter((r) => r.status === "Approved" || r.status === "Wrap booked").length, Done: reqs.filter((r) => r.status === "Branded" || r.status === "Declined").length }} />
+          </Toolbar>
+          <DataTable head={["Carrier", "Van", "Applied", "Estimate per month", "Wrap appointment", "Status", ""]} isEmpty={reqList.length === 0} empty="Nothing here.">
+            {reqList.map((r) => (
+              <Row key={r.id} onClick={() => go(`/carriers/branding/${r.id}`)}>
+                <Td><div className="flex items-center gap-3"><Initials name={r.carrier} /><b className="text-heading">{r.carrier}</b></div></Td>
+                <Td><TwoLine top={r.plate} bottom={r.vanType} /></Td>
+                <Td>{r.applied}</Td>
+                <Td>{eur2(r.kmMonth * BRAND_RATE)}</Td>
+                <Td>{r.wrap?.date || "—"}</Td>
+                <Td><Status value={r.status} /></Td>
+                <Td>{r.status === "Applied" ? <Btn kind="soft">Review</Btn> : r.status === "Photos sent" ? <Btn kind="soft">Check Photos</Btn> : null}</Td>
+              </Row>
+            ))}
+          </DataTable>
+        </>
+      )}
+      {dsp && (
+        <Modal title={`Dispute · ${dsp.carrier}`} sub={`${dsp.month} statement · van ${dsp.van}`} onClose={() => setDsp(null)}
+          footer={<>
+            <Btn kind="outline" onClick={() => setDsp(null)}>Cancel</Btn>
+            <Btn kind="outline" disabled={!answer.trim()} onClick={() => { updateDispute(dsp.id, { status: "Not changed", answer: answer.trim() }, `No change: ${answer.trim()}`); setDsp(null); show("Answer sent to the carrier") }}>Keep As Is</Btn>
+            <Btn disabled={!(+addKm > 0) || !answer.trim()} onClick={() => { updateDispute(dsp.id, { status: "Adjusted", addKm: +addKm, answer: `${answer.trim()} ${(+addKm).toLocaleString()} km added (+${eur2(+addKm * BRAND_RATE)}).` }, `Adjusted: +${addKm} km, +${eur2(+addKm * BRAND_RATE)}`); setDsp(null); show("Statement adjusted. The carrier has been told.") }}>Adjust Statement</Btn>
+          </>}>
+          <div className="flex flex-col gap-3">
+            <div className="rounded-xl bg-surface p-3 text-sm text-body">“{dsp.text}”</div>
+            <Field label="Kilometres to add (check the driver app trips)"><input className={inputCls} type="number" value={addKm} onChange={(e) => setAddKm(e.target.value)} placeholder="e.g. 620" /></Field>
+            {+addKm > 0 && <Text className="text-xs font-semibold text-brand">Adds {eur2(+addKm * BRAND_RATE)} to the statement.</Text>}
+            <Field label="Answer to the carrier"><textarea className={inputCls + " h-20 py-2"} value={answer} onChange={(e) => setAnswer(e.target.value)} placeholder="For example: checked against the driver app trips." /></Field>
+          </div>
+        </Modal>
+      )}
+      {toast}
     </Page>
   )
 }

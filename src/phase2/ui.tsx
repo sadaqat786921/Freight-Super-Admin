@@ -10,6 +10,13 @@ import cn from "@/utils/cn"
 /* ---------- Status pills ---------- */
 type Variant = "brand" | "success" | "warning" | "danger" | "neutral" | "purple"
 const statusMap: Record<string, Variant> = {
+  Applied: "brand",
+  "Wrap booked": "warning",
+  "Photos sent": "brand",
+  Branded: "purple",
+  Declined: "danger",
+  Adjusted: "success",
+  "Not changed": "neutral",
   Active: "success",
   Verified: "success",
   Passed: "success",

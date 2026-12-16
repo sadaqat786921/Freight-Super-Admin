@@ -123,6 +123,12 @@ export const router = createRouter([
             }),
           },
           {
+            path: "/carriers/branding/:id",
+            lazy: async () => ({
+              Component: (await import("@/phase2/pages/BrandingRequest")).default,
+            }),
+          },
+          {
             path: "/carriers/:id",
             lazy: async () => ({
               Component: (await import("@/phase2/pages/CarrierDetail")).default,
